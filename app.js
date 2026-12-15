@@ -286,7 +286,7 @@ function renderSettingsForm(metrics) {
 }
 
 // ==========================================
-// 5. IMAGE PROCESSING & GEMINI 2.5 FLASH AI
+// 5. IMAGE PROCESSING & GEMINI 3.5 FLASH LITE AI
 // ==========================================
 function resizeImageToBase64(file, maxWidth = 800) {
   return new Promise((resolve, reject) => {
@@ -329,7 +329,7 @@ async function analyzeFoodWithGemini() {
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -549,3 +549,4 @@ function escapeHtml(text) {
 
 // Initialize App
 renderAll();
+
