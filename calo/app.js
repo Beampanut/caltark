@@ -1,0 +1,551 @@
+// ==========================================
+// 1. STATE & DEFAULT PROFILE (Male, 176cm, 76.2kg)
+// ==========================================
+const STORAGE_KEYS = {
+  PROFILE: 'caltrack_profile_v1',
+  FOOD_LOGS: 'caltrack_foods_v1',
+  WEIGHT_LOGS: 'caltrack_weights_v1',
+  API_KEY: 'caltrack_gemini_key_v1'
+};
+
+const defaultProfile = {
+  height: 176,
+  weight: 76.2,
+  age: 23,
+  activity: 1.55, // ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์
+  goalLossKg: 1.0,
+  goalDays: 30,
+  startDate: new Date().toISOString().split('T')[0],
+  startWeight: 76.2
+};
+
+let profile = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILE)) || { ...defaultProfile };
+let foodLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.FOOD_LOGS)) || [];
+let weightLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEIGHT_LOGS)) || [
+  { date: defaultProfile.startDate, weight: defaultProfile.weight }
+];
+let currentBase64Image = null;
+let weightChartInstance = null;
+
+// ==========================================
+// 2. DOM ELEMENTS
+// ==========================================
+const el = {
+  currentDateText: document.getElementById('currentDateText'),
+  headerBmiBadge: document.getElementById('headerBmiBadge'),
+  eatenCalText: document.getElementById('eatenCalText'),
+  targetCalText: document.getElementById('targetCalText'),
+  remainingCalText: document.getElementById('remainingCalText'),
+  calProgressBar: document.getElementById('calProgressBar'),
+  tdeeText: document.getElementById('tdeeText'),
+  deficitText: document.getElementById('deficitText'),
+
+  // Scanner
+  foodImageInput: document.getElementById('foodImageInput'),
+  uploadPlaceholder: document.getElementById('uploadPlaceholder'),
+  imagePreview: document.getElementById('imagePreview'),
+  analyzeBtn: document.getElementById('analyzeBtn'),
+  clearImageBtn: document.getElementById('clearImageBtn'),
+  aiStatusBox: document.getElementById('aiStatusBox'),
+  aiNoteText: document.getElementById('aiNoteText'),
+  foodForm: document.getElementById('foodForm'),
+  foodNameInput: document.getElementById('foodNameInput'),
+  foodCalInput: document.getElementById('foodCalInput'),
+  foodList: document.getElementById('foodList'),
+  clearTodayBtn: document.getElementById('clearTodayBtn'),
+
+  // Stats & Weight
+  goalStatusTag: document.getElementById('goalStatusTag'),
+  weightForm: document.getElementById('weightForm'),
+  newWeightInput: document.getElementById('newWeightInput'),
+  statStartWeight: document.getElementById('statStartWeight'),
+  statCurrentWeight: document.getElementById('statCurrentWeight'),
+  statBmi: document.getElementById('statBmi'),
+  statBmiCategory: document.getElementById('statBmiCategory'),
+  weightHistoryList: document.getElementById('weightHistoryList'),
+
+  // Settings
+  profileForm: document.getElementById('profileForm'),
+  heightInput: document.getElementById('heightInput'),
+  weightInput: document.getElementById('weightInput'),
+  ageInput: document.getElementById('ageInput'),
+  activitySelect: document.getElementById('activitySelect'),
+  goalLossInput: document.getElementById('goalLossInput'),
+  goalDaysInput: document.getElementById('goalDaysInput'),
+  planAnalysisBox: document.getElementById('planAnalysisBox'),
+
+  // API Key
+  apiStatusTag: document.getElementById('apiStatusTag'),
+  apiKeyInput: document.getElementById('apiKeyInput'),
+  saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
+  removeApiKeyBtn: document.getElementById('removeApiKeyBtn')
+};
+
+// ==========================================
+// 3. NUTRITION & BMI CALCULATIONS (Male Formula)
+// ==========================================
+function calculateMetrics(p) {
+  const heightM = p.height / 100;
+  const bmi = p.weight / (heightM * heightM);
+
+  // เกณฑ์ BMI มาตรฐานเอเชีย
+  let bmiCategory = 'สมส่วน';
+  if (bmi < 18.5) bmiCategory = 'น้ำหนักน้อย';
+  else if (bmi < 23.0) bmiCategory = 'สมส่วน';
+  else if (bmi < 25.0) bmiCategory = 'ท้วมระดับ 1';
+  else if (bmi < 30.0) bmiCategory = 'อ้วนระดับ 2';
+  else bmiCategory = 'อ้วนมาก';
+
+  // สูตร Mifflin-St Jeor สำหรับผู้ชาย: (10 × กก.) + (6.25 × ซม.) - (5 × อายุ) + 5
+  const bmr = (10 * p.weight) + (6.25 * p.height) - (5 * p.age) + 5;
+  const tdee = Math.round(bmr * p.activity);
+
+  // ไขมัน 1 กก. ≈ 7,700 kcal
+  const totalDeficitNeeded = p.goalLossKg * 7700;
+  const dailyDeficit = p.goalDays > 0 ? Math.round(totalDeficitNeeded / p.goalDays) : 0;
+  const targetCalories = Math.max(1200, tdee - dailyDeficit);
+  const targetWeight = Number((p.startWeight - p.goalLossKg).toFixed(1));
+
+  return {
+    bmi: bmi.toFixed(1),
+    bmiCategory,
+    bmr: Math.round(bmr),
+    tdee,
+    dailyDeficit,
+    targetCalories,
+    targetWeight
+  };
+}
+
+// ==========================================
+// 4. UI RENDERING
+// ==========================================
+function getTodayString() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function formatThaiDate(dateStr) {
+  const date = new Date(dateStr);
+  return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function renderAll() {
+  const metrics = calculateMetrics(profile);
+  const today = getTodayString();
+
+  // Header
+  el.currentDateText.textContent = formatThaiDate(today);
+  el.headerBmiBadge.textContent = `BMI ${metrics.bmi}`;
+
+  // Today's Calories
+  const todaysFoods = foodLogs.filter(item => item.date === today);
+  const eaten = todaysFoods.reduce((sum, item) => sum + Number(item.calories), 0);
+  const remaining = metrics.targetCalories - eaten;
+  const percent = Math.min(100, Math.round((eaten / metrics.targetCalories) * 100));
+
+  el.eatenCalText.textContent = eaten.toLocaleString();
+  el.targetCalText.textContent = metrics.targetCalories.toLocaleString();
+  el.remainingCalText.textContent = remaining.toLocaleString();
+  el.remainingCalText.classList.toggle('over', remaining < 0);
+
+  el.calProgressBar.style.width = `${percent}%`;
+  el.calProgressBar.classList.toggle('over', eaten > metrics.targetCalories);
+  el.tdeeText.textContent = metrics.tdee.toLocaleString();
+  el.deficitText.textContent = metrics.dailyDeficit.toLocaleString();
+
+  // Food List
+  el.foodList.innerHTML = '';
+  if (todaysFoods.length === 0) {
+    el.foodList.innerHTML = `<li class="empty-state">ยังไม่มีรายการอาหารที่บันทึกในวันนี้</li>`;
+  } else {
+    todaysFoods.slice().reverse().forEach(item => {
+      const li = document.createElement('li');
+      li.className = 'food-item';
+      li.innerHTML = `
+        <div class="food-item-info">
+          <span>${escapeHtml(item.name)}</span>
+          <span class="food-item-time">${item.time}</span>
+        </div>
+        <div class="food-item-right">
+          <span class="food-cal">${Number(item.calories).toLocaleString()} kcal</span>
+          <button type="button" class="del-btn" data-id="${item.id}" aria-label="ลบ">×</button>
+        </div>
+      `;
+      el.foodList.appendChild(li);
+    });
+  }
+
+  // Stats Tab
+  el.goalStatusTag.textContent = `เป้าหมาย ${metrics.targetWeight} kg`;
+  el.statStartWeight.textContent = `${profile.startWeight} kg`;
+  el.statCurrentWeight.textContent = `${profile.weight} kg`;
+  el.statBmi.textContent = metrics.bmi;
+  el.statBmiCategory.textContent = metrics.bmiCategory;
+
+  renderWeightHistory();
+  renderWeightChart(metrics);
+  renderSettingsForm(metrics);
+  updateApiStatus();
+}
+
+function renderWeightHistory() {
+  el.weightHistoryList.innerHTML = '';
+  weightLogs.slice().reverse().forEach((entry, idx) => {
+    const li = document.createElement('li');
+    li.className = 'weight-item';
+    li.innerHTML = `
+      <span>${formatThaiDate(entry.date)}</span>
+      <strong>${entry.weight.toFixed(1)} kg</strong>
+    `;
+    el.weightHistoryList.appendChild(li);
+  });
+}
+
+function renderWeightChart(metrics) {
+  const ctx = document.getElementById('weightChart').getContext('2d');
+  if (weightChartInstance) {
+    weightChartInstance.destroy();
+  }
+
+  const sortedLogs = [...weightLogs].sort((a, b) => a.date.localeCompare(b.date));
+  const labels = sortedLogs.map(log => {
+    const d = new Date(log.date);
+    return `${d.getDate()}/${d.getMonth() + 1}`;
+  });
+  const actualData = sortedLogs.map(log => log.weight);
+  const goalLineData = sortedLogs.map(() => metrics.targetWeight);
+
+  weightChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'น้ำหนักจริง (kg)',
+          data: actualData,
+          borderColor: '#18181B',
+          backgroundColor: 'rgba(24, 24, 27, 0.08)',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointBackgroundColor: '#18181B',
+          tension: 0.25,
+          fill: true
+        },
+        {
+          label: 'เป้าหมาย (kg)',
+          data: goalLineData,
+          borderColor: '#16A34A',
+          borderWidth: 1.5,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          labels: { boxWidth: 12, font: { size: 11 } }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: {
+          ticks: { font: { size: 11 } },
+          suggestedMin: Math.min(...actualData, metrics.targetWeight) - 1,
+          suggestedMax: Math.max(...actualData) + 1
+        }
+      }
+    }
+  });
+}
+
+function renderSettingsForm(metrics) {
+  el.heightInput.value = profile.height;
+  el.weightInput.value = profile.weight;
+  el.ageInput.value = profile.age;
+  el.activitySelect.value = profile.activity;
+  el.goalLossInput.value = profile.goalLossKg;
+  el.goalDaysInput.value = profile.goalDays;
+
+  const safetyNote = metrics.dailyDeficit > 750
+    ? 'คำเตือน: การลดพลังงานเกิน 750 kcal/วัน อาจทำให้ร่างกายอ่อนเพลีย ควรขยายระยะเวลาให้เหมาะสม'
+    : 'แผนการลดน้ำหนักอยู่ในเกณฑ์ปลอดภัยและยั่งยืน';
+
+  el.planAnalysisBox.innerHTML = `
+    <strong>สรุปการวิเคราะห์ร่างกาย:</strong><br>
+    ค่าเผาผลาญพื้นฐาน (BMR): ${metrics.bmr.toLocaleString()} kcal/วัน<br>
+    พลังงานที่ใช้ทั้งหมด (TDEE): ${metrics.tdee.toLocaleString()} kcal/วัน<br>
+    เป้าหมาย: ลด ${profile.goalLossKg} กก. ใน ${profile.goalDays} วัน (เหลือ ${metrics.targetWeight} กก.)<br>
+    <strong>โควต้าแคลอรี่ที่แนะนำ: ${metrics.targetCalories.toLocaleString()} kcal/วัน</strong><br>
+    <span style="color: #737373; font-size: 12px;">${safetyNote}</span>
+  `;
+}
+
+// ==========================================
+// 5. IMAGE PROCESSING & GEMINI 2.5 FLASH AI
+// ==========================================
+function resizeImageToBase64(file, maxWidth = 800) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, maxWidth / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        resolve(dataUrl.split(',')[1]);
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function analyzeFoodWithGemini() {
+  const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+  if (!apiKey) {
+    showStatus('กรุณาใส่ Gemini API Key ในแท็บ "ตั้งค่า" ก่อนใช้งาน');
+    return;
+  }
+  if (!currentBase64Image) return;
+
+  el.analyzeBtn.disabled = true;
+  el.analyzeBtn.textContent = 'กำลังวิเคราะห์...';
+  showStatus('กำลังส่งภาพให้ AI ประเมินปริมาณแคลอรี่...');
+
+  const prompt = `วิเคราะห์อาหารในภาพนี้ ประเมินชื่อเมนูอาหารภาษาไทยที่กระชับและเข้าใจง่าย และประเมินแคลอรี่รวมโดยประมาณ (ตัวเลขจำนวนเต็ม) 
+ตอบกลับเป็น JSON รูปแบบนี้เท่านั้น ห้ามมีข้อความอื่นหรือ markdown:
+{"food_name": "ชื่อเมนู", "calories": 450, "note": "คำอธิบายส่วนประกอบสั้นๆ 1 บรรทัด"}`;
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: 'image/jpeg',
+                    data: currentBase64Image
+                  }
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json'
+          }
+        })
+      }
+    );
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `HTTP Error ${response.status}`);
+    }
+
+    const data = await response.json();
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const parsed = JSON.parse(rawText);
+
+    el.foodNameInput.value = parsed.food_name || 'อาหารจากการวิเคราะห์';
+    el.foodCalInput.value = parsed.calories || '';
+    if (parsed.note) {
+      el.aiNoteText.textContent = `รายละเอียด: ${parsed.note}`;
+      el.aiNoteText.classList.remove('hidden');
+    }
+    showStatus('วิเคราะห์เสร็จสิ้น สามารถแก้ไขตัวเลขก่อนกดบันทึกได้');
+  } catch (error) {
+    showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
+  } finally {
+    el.analyzeBtn.disabled = false;
+    el.analyzeBtn.textContent = 'วิเคราะห์แคลอรี่';
+  }
+}
+
+function showStatus(msg) {
+  el.aiStatusBox.textContent = msg;
+  el.aiStatusBox.classList.remove('hidden');
+}
+
+// ==========================================
+// 6. EVENT LISTENERS
+// ==========================================
+// Navigation Tabs
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.target).classList.add('active');
+  });
+});
+
+// Image Selection
+el.foodImageInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  currentBase64Image = await resizeImageToBase64(file);
+  el.imagePreview.src = `data:image/jpeg;base64,${currentBase64Image}`;
+  el.imagePreview.classList.remove('hidden');
+  el.uploadPlaceholder.classList.add('hidden');
+  el.clearImageBtn.classList.remove('hidden');
+  el.analyzeBtn.disabled = false;
+  el.aiStatusBox.classList.add('hidden');
+});
+
+el.clearImageBtn.addEventListener('click', () => {
+  currentBase64Image = null;
+  el.foodImageInput.value = '';
+  el.imagePreview.classList.add('hidden');
+  el.uploadPlaceholder.classList.remove('hidden');
+  el.clearImageBtn.classList.add('hidden');
+  el.analyzeBtn.disabled = true;
+  el.aiStatusBox.classList.add('hidden');
+  el.aiNoteText.classList.add('hidden');
+});
+
+el.analyzeBtn.addEventListener('click', analyzeFoodWithGemini);
+
+// Add Food
+el.foodForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = el.foodNameInput.value.trim();
+  const calories = Number(el.foodCalInput.value);
+  if (!name || calories <= 0) return;
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+  foodLogs.push({
+    id: Date.now(),
+    date: getTodayString(),
+    time: timeStr,
+    name,
+    calories
+  });
+
+  localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+  el.foodNameInput.value = '';
+  el.foodCalInput.value = '';
+  el.aiNoteText.classList.add('hidden');
+  renderAll();
+});
+
+// Delete Food Item
+el.foodList.addEventListener('click', (e) => {
+  if (e.target.classList.contains('del-btn')) {
+    const id = Number(e.target.dataset.id);
+    foodLogs = foodLogs.filter(item => item.id !== id);
+    localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+    renderAll();
+  }
+});
+
+// Clear Today's Food
+el.clearTodayBtn.addEventListener('click', () => {
+  const today = getTodayString();
+  foodLogs = foodLogs.filter(item => item.date !== today);
+  localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+  renderAll();
+});
+
+// Log Weight
+el.weightForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const w = Number(el.newWeightInput.value);
+  if (w < 30 || w > 250) return;
+
+  const today = getTodayString();
+  const existingIdx = weightLogs.findIndex(item => item.date === today);
+  if (existingIdx >= 0) {
+    weightLogs[existingIdx].weight = w;
+  } else {
+    weightLogs.push({ date: today, weight: w });
+  }
+
+  profile.weight = w;
+  localStorage.setItem(STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(weightLogs));
+  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  el.newWeightInput.value = '';
+  renderAll();
+});
+
+// Save Settings
+el.profileForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const newWeight = Number(el.weightInput.value);
+  const weightChanged = newWeight !== profile.weight;
+
+  profile.height = Number(el.heightInput.value);
+  profile.weight = newWeight;
+  profile.age = Number(el.ageInput.value);
+  profile.activity = Number(el.activitySelect.value);
+  profile.goalLossKg = Number(el.goalLossInput.value);
+  profile.goalDays = Number(el.goalDaysInput.value);
+
+  if (weightChanged) {
+    const today = getTodayString();
+    const idx = weightLogs.findIndex(item => item.date === today);
+    if (idx >= 0) weightLogs[idx].weight = newWeight;
+    else weightLogs.push({ date: today, weight: newWeight });
+    localStorage.setItem(STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(weightLogs));
+  }
+
+  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  renderAll();
+  alert('บันทึกการตั้งค่าเรียบร้อย');
+});
+
+// API Key Management
+function updateApiStatus() {
+  const key = localStorage.getItem(STORAGE_KEYS.API_KEY);
+  if (key) {
+    el.apiStatusTag.textContent = 'เชื่อมต่อแล้ว';
+    el.apiStatusTag.style.color = '#16A34A';
+    el.apiKeyInput.value = key;
+  } else {
+    el.apiStatusTag.textContent = 'ยังไม่เชื่อมต่อ';
+    el.apiStatusTag.style.color = '#737373';
+    el.apiKeyInput.value = '';
+  }
+}
+
+el.saveApiKeyBtn.addEventListener('click', () => {
+  const key = el.apiKeyInput.value.trim();
+  if (!key) return;
+  localStorage.setItem(STORAGE_KEYS.API_KEY, key);
+  updateApiStatus();
+  alert('บันทึก API Key เรียบร้อย');
+});
+
+el.removeApiKeyBtn.addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEYS.API_KEY);
+  updateApiStatus();
+});
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// Initialize App
+renderAll();
