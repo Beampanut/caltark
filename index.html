@@ -3,9 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CalTrack" />
+  <meta name="theme-color" content="#F6F6F4" />
   <title>CalTrack Minimal</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%2318181B'/%3E%3Ccircle cx='256' cy='256' r='132' fill='none' stroke='%23FFFFFF' stroke-width='28'/%3E%3Cpath d='M256 160v192M206 210h100' stroke='%2316A34A' stroke-width='28' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -51,28 +56,50 @@
           </div>
         </div>
 
-        <!-- AI Food Scanner Card -->
+        <!-- AI Food Analyzer Card (Photo + Extra Note OR Text-Only) -->
         <div class="card scanner-card">
           <div class="section-head">
             <h2>วิเคราะห์อาหารด้วย AI</h2>
             <span class="tag">Gemini 3.5 Flash Lite</span>
           </div>
 
-          <label for="foodImageInput" class="upload-area" id="uploadArea">
-            <input type="file" id="foodImageInput" accept="image/*" capture="environment" hidden />
-            <div class="upload-placeholder" id="uploadPlaceholder">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                <circle cx="12" cy="13" r="4"></circle>
-              </svg>
-              <span>ถ่ายรูปหรือเลือกรูปอาหาร</span>
-            </div>
-            <img id="imagePreview" class="image-preview hidden" alt="Food preview" />
-          </label>
+          <div class="mode-switch" role="tablist">
+            <button type="button" class="mode-btn active" data-mode="photo">ถ่ายรูปอาหาร</button>
+            <button type="button" class="mode-btn" data-mode="text">พิมพ์รายละเอียดมื้อ</button>
+          </div>
 
-          <div class="scanner-actions">
-            <button type="button" id="analyzeBtn" class="btn btn-primary" disabled>วิเคราะห์แคลอรี่</button>
-            <button type="button" id="clearImageBtn" class="btn btn-ghost hidden">ล้างรูป</button>
+          <!-- Mode 1: Photo + Optional Note -->
+          <div id="mode-photo" class="mode-panel active">
+            <label for="foodImageInput" class="upload-area" id="uploadArea">
+              <input type="file" id="foodImageInput" accept="image/*" capture="environment" hidden />
+              <div class="upload-placeholder" id="uploadPlaceholder">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                <span>ถ่ายรูปหรือเลือกรูปอาหาร</span>
+              </div>
+              <img id="imagePreview" class="image-preview hidden" alt="Food preview" />
+            </label>
+
+            <div class="form-group extra-note-group">
+              <input type="text" id="photoExtraNoteInput" placeholder="รายละเอียดเพิ่มเติม เช่น ไม่ใส่น้ำมัน, กินครึ่งกล่อง" />
+            </div>
+
+            <div class="scanner-actions">
+              <button type="button" id="analyzePhotoBtn" class="btn btn-primary" disabled>วิเคราะห์จากรูป</button>
+              <button type="button" id="clearImageBtn" class="btn btn-ghost hidden">ล้างรูป</button>
+            </div>
+          </div>
+
+          <!-- Mode 2: Text-Only Meal Estimator -->
+          <div id="mode-text" class="mode-panel">
+            <div class="form-group">
+              <textarea id="mealTextInput" rows="3" placeholder="พิมพ์สิ่งที่กินไปแล้ว เช่น ข้าวมันไก่ต้ม 1 จาน ไม่เอาหนัง หรือ ชาเขียวหวานน้อย 1 แก้ว"></textarea>
+            </div>
+            <div class="scanner-actions">
+              <button type="button" id="analyzeTextBtn" class="btn btn-primary full-width">ประเมินแคลอรี่จากข้อความ</button>
+            </div>
           </div>
 
           <div id="aiStatusBox" class="status-box hidden"></div>

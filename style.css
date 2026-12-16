@@ -195,19 +195,63 @@ body {
   font-weight: 600;
 }
 
+/* AI Mode Switch */
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-page);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+.mode-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.mode-btn.active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+}
+
+.mode-panel {
+  display: none;
+}
+
+.mode-panel.active {
+  display: block;
+}
+
+.extra-note-group {
+  margin-bottom: 10px;
+}
+
 /* AI Scanner */
 .upload-area {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 140px;
+  min-height: 132px;
   border: 1.5px dashed #D4D4D0;
   border-radius: var(--radius-md);
   background: var(--bg-page);
   cursor: pointer;
   overflow: hidden;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .upload-placeholder {
@@ -221,7 +265,7 @@ body {
 
 .image-preview {
   width: 100%;
-  max-height: 240px;
+  max-height: 230px;
   object-fit: cover;
   display: block;
 }
@@ -246,11 +290,11 @@ body {
   font-size: 12px;
   color: var(--text-muted);
   margin-bottom: 10px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
-/* Inputs & Buttons */
-input, select {
+/* Inputs, Textarea & Buttons */
+input, select, textarea {
   width: 100%;
   font-family: inherit;
   font-size: 16px; /* ป้องกัน iPhone Safari Auto-zoom */
@@ -261,9 +305,10 @@ input, select {
   color: var(--text-main);
   outline: none;
   transition: border-color 0.2s;
+  resize: vertical;
 }
 
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
   border-color: var(--accent);
 }
 

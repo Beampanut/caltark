@@ -40,12 +40,19 @@ const el = {
   tdeeText: document.getElementById('tdeeText'),
   deficitText: document.getElementById('deficitText'),
 
-  // Scanner
+  // AI Mode & Inputs
+  modeBtns: document.querySelectorAll('.mode-btn'),
+  modePhoto: document.getElementById('mode-photo'),
+  modeText: document.getElementById('mode-text'),
   foodImageInput: document.getElementById('foodImageInput'),
   uploadPlaceholder: document.getElementById('uploadPlaceholder'),
   imagePreview: document.getElementById('imagePreview'),
-  analyzeBtn: document.getElementById('analyzeBtn'),
+  photoExtraNoteInput: document.getElementById('photoExtraNoteInput'),
+  analyzePhotoBtn: document.getElementById('analyzePhotoBtn'),
   clearImageBtn: document.getElementById('clearImageBtn'),
+  mealTextInput: document.getElementById('mealTextInput'),
+  analyzeTextBtn: document.getElementById('analyzeTextBtn'),
+
   aiStatusBox: document.getElementById('aiStatusBox'),
   aiNoteText: document.getElementById('aiNoteText'),
   foodForm: document.getElementById('foodForm'),
@@ -88,7 +95,6 @@ function calculateMetrics(p) {
   const heightM = p.height / 100;
   const bmi = p.weight / (heightM * heightM);
 
-  // เกณฑ์ BMI มาตรฐานเอเชีย
   let bmiCategory = 'สมส่วน';
   if (bmi < 18.5) bmiCategory = 'น้ำหนักน้อย';
   else if (bmi < 23.0) bmiCategory = 'สมส่วน';
@@ -100,7 +106,6 @@ function calculateMetrics(p) {
   const bmr = (10 * p.weight) + (6.25 * p.height) - (5 * p.age) + 5;
   const tdee = Math.round(bmr * p.activity);
 
-  // ไขมัน 1 กก. ≈ 7,700 kcal
   const totalDeficitNeeded = p.goalLossKg * 7700;
   const dailyDeficit = p.goalDays > 0 ? Math.round(totalDeficitNeeded / p.goalDays) : 0;
   const targetCalories = Math.max(1200, tdee - dailyDeficit);
@@ -133,11 +138,9 @@ function renderAll() {
   const metrics = calculateMetrics(profile);
   const today = getTodayString();
 
-  // Header
   el.currentDateText.textContent = formatThaiDate(today);
   el.headerBmiBadge.textContent = `BMI ${metrics.bmi}`;
 
-  // Today's Calories
   const todaysFoods = foodLogs.filter(item => item.date === today);
   const eaten = todaysFoods.reduce((sum, item) => sum + Number(item.calories), 0);
   const remaining = metrics.targetCalories - eaten;
@@ -153,7 +156,6 @@ function renderAll() {
   el.tdeeText.textContent = metrics.tdee.toLocaleString();
   el.deficitText.textContent = metrics.dailyDeficit.toLocaleString();
 
-  // Food List
   el.foodList.innerHTML = '';
   if (todaysFoods.length === 0) {
     el.foodList.innerHTML = `<li class="empty-state">ยังไม่มีรายการอาหารที่บันทึกในวันนี้</li>`;
@@ -175,7 +177,6 @@ function renderAll() {
     });
   }
 
-  // Stats Tab
   el.goalStatusTag.textContent = `เป้าหมาย ${metrics.targetWeight} kg`;
   el.statStartWeight.textContent = `${profile.startWeight} kg`;
   el.statCurrentWeight.textContent = `${profile.weight} kg`;
@@ -190,7 +191,7 @@ function renderAll() {
 
 function renderWeightHistory() {
   el.weightHistoryList.innerHTML = '';
-  weightLogs.slice().reverse().forEach((entry, idx) => {
+  weightLogs.slice().reverse().forEach((entry) => {
     const li = document.createElement('li');
     li.className = 'weight-item';
     li.innerHTML = `
@@ -311,58 +312,61 @@ function resizeImageToBase64(file, maxWidth = 800) {
   });
 }
 
-async function analyzeFoodWithGemini() {
+async function callGemini(parts) {
   const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (!apiKey) {
-    showStatus('กรุณาใส่ Gemini API Key ในแท็บ "ตั้งค่า" ก่อนใช้งาน');
-    return;
+    throw new Error('กรุณาใส่ Gemini API Key ในแท็บ "ตั้งค่า" ก่อนใช้งาน');
   }
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json'
+        }
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error?.message || `HTTP Error ${response.status}`);
+  }
+
+  const data = await response.json();
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  return JSON.parse(rawText);
+}
+
+async function analyzeFoodFromPhoto() {
   if (!currentBase64Image) return;
 
-  el.analyzeBtn.disabled = true;
-  el.analyzeBtn.textContent = 'กำลังวิเคราะห์...';
-  showStatus('กำลังส่งภาพให้ AI ประเมินปริมาณแคลอรี่...');
+  const extraNote = el.photoExtraNoteInput.value.trim();
+  el.analyzePhotoBtn.disabled = true;
+  el.analyzePhotoBtn.textContent = 'กำลังวิเคราะห์...';
+  showStatus('กำลังส่งภาพและรายละเอียดให้ AI ประเมินแคลอรี่...');
 
-  const prompt = `วิเคราะห์อาหารในภาพนี้ ประเมินชื่อเมนูอาหารภาษาไทยที่กระชับและเข้าใจง่าย และประเมินแคลอรี่รวมโดยประมาณ (ตัวเลขจำนวนเต็ม) 
+  const prompt = `วิเคราะห์อาหารในภาพนี้ร่วมกับรายละเอียดเพิ่มเติมของผู้ใช้
+รายละเอียดเพิ่มเติมจากผู้ใช้: "${extraNote || 'ไม่มี'}"
+ให้ประเมินชื่อเมนูอาหารภาษาไทยที่กระชับ (รวมเงื่อนไขปริมาณ/วิธีปรุงถ้ามี) และประเมินแคลอรี่รวมโดยประมาณ (ตัวเลขจำนวนเต็ม)
 ตอบกลับเป็น JSON รูปแบบนี้เท่านั้น ห้ามมีข้อความอื่นหรือ markdown:
-{"food_name": "ชื่อเมนู", "calories": 450, "note": "คำอธิบายส่วนประกอบสั้นๆ 1 บรรทัด"}`;
+{"food_name": "ชื่อเมนู", "calories": 450, "note": "คำอธิบายส่วนประกอบและวิธีประเมินสั้นๆ 1 บรรทัด"}`;
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+    const parsed = await callGemini([
+      { text: prompt },
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: 'image/jpeg',
-                    data: currentBase64Image
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json'
-          }
-        })
+        inline_data: {
+          mime_type: 'image/jpeg',
+          data: currentBase64Image
+        }
       }
-    );
-
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `HTTP Error ${response.status}`);
-    }
-
-    const data = await response.json();
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const parsed = JSON.parse(rawText);
+    ]);
 
     el.foodNameInput.value = parsed.food_name || 'อาหารจากการวิเคราะห์';
     el.foodCalInput.value = parsed.calories || '';
@@ -374,8 +378,43 @@ async function analyzeFoodWithGemini() {
   } catch (error) {
     showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
   } finally {
-    el.analyzeBtn.disabled = false;
-    el.analyzeBtn.textContent = 'วิเคราะห์แคลอรี่';
+    el.analyzePhotoBtn.disabled = false;
+    el.analyzePhotoBtn.textContent = 'วิเคราะห์จากรูป';
+  }
+}
+
+async function analyzeFoodFromText() {
+  const description = el.mealTextInput.value.trim();
+  if (!description) {
+    showStatus('กรุณาพิมพ์รายละเอียดอาหารที่กินไปก่อนครับ');
+    return;
+  }
+
+  el.analyzeTextBtn.disabled = true;
+  el.analyzeTextBtn.textContent = 'กำลังประเมิน...';
+  showStatus('กำลังให้ AI ประเมินแคลอรี่เบื้องต้นจากข้อความ...');
+
+  const prompt = `ผู้ใช้กินอาหารไปแล้วแต่ไม่ได้ถ่ายรูป ให้ประเมินแคลอรี่รวมโดยประมาณจากข้อความนี้
+ข้อความที่ผู้ใช้พิมพ์: "${description}"
+ให้สรุปชื่อเมนูภาษาไทยสั้นๆ และประเมินแคลอรี่รวมโดยประมาณ (ตัวเลขจำนวนเต็ม)
+ตอบกลับเป็น JSON รูปแบบนี้เท่านั้น ห้ามมีข้อความอื่นหรือ markdown:
+{"food_name": "ชื่อเมนู", "calories": 450, "note": "สมมติฐานปริมาณ/ส่วนประกอบที่ใช้คำนวณเบื้องต้น 1 บรรทัด"}`;
+
+  try {
+    const parsed = await callGemini([{ text: prompt }]);
+
+    el.foodNameInput.value = parsed.food_name || description.slice(0, 40);
+    el.foodCalInput.value = parsed.calories || '';
+    if (parsed.note) {
+      el.aiNoteText.textContent = `ประเมินเบื้องต้น: ${parsed.note}`;
+      el.aiNoteText.classList.remove('hidden');
+    }
+    showStatus('ประเมินแคลอรี่เบื้องต้นเสร็จแล้ว ตรวจสอบหรือปรับแก้ตัวเลขได้ก่อนบันทึก');
+  } catch (error) {
+    showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
+  } finally {
+    el.analyzeTextBtn.disabled = false;
+    el.analyzeTextBtn.textContent = 'ประเมินแคลอรี่จากข้อความ';
   }
 }
 
@@ -387,13 +426,26 @@ function showStatus(msg) {
 // ==========================================
 // 6. EVENT LISTENERS
 // ==========================================
-// Navigation Tabs
+// Bottom Navigation Tabs
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.target).classList.add('active');
+  });
+});
+
+// AI Mode Switch (Photo vs Text)
+el.modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    el.modeBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const isPhoto = btn.dataset.mode === 'photo';
+    el.modePhoto.classList.toggle('active', isPhoto);
+    el.modeText.classList.toggle('active', !isPhoto);
+    el.aiStatusBox.classList.add('hidden');
   });
 });
 
@@ -407,22 +459,24 @@ el.foodImageInput.addEventListener('change', async (e) => {
   el.imagePreview.classList.remove('hidden');
   el.uploadPlaceholder.classList.add('hidden');
   el.clearImageBtn.classList.remove('hidden');
-  el.analyzeBtn.disabled = false;
+  el.analyzePhotoBtn.disabled = false;
   el.aiStatusBox.classList.add('hidden');
 });
 
 el.clearImageBtn.addEventListener('click', () => {
   currentBase64Image = null;
   el.foodImageInput.value = '';
+  el.photoExtraNoteInput.value = '';
   el.imagePreview.classList.add('hidden');
   el.uploadPlaceholder.classList.remove('hidden');
   el.clearImageBtn.classList.add('hidden');
-  el.analyzeBtn.disabled = true;
+  el.analyzePhotoBtn.disabled = true;
   el.aiStatusBox.classList.add('hidden');
   el.aiNoteText.classList.add('hidden');
 });
 
-el.analyzeBtn.addEventListener('click', analyzeFoodWithGemini);
+el.analyzePhotoBtn.addEventListener('click', analyzeFoodFromPhoto);
+el.analyzeTextBtn.addEventListener('click', analyzeFoodFromText);
 
 // Add Food
 el.foodForm.addEventListener('submit', (e) => {
@@ -445,6 +499,8 @@ el.foodForm.addEventListener('submit', (e) => {
   localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
   el.foodNameInput.value = '';
   el.foodCalInput.value = '';
+  el.photoExtraNoteInput.value = '';
+  el.mealTextInput.value = '';
   el.aiNoteText.classList.add('hidden');
   renderAll();
 });
@@ -549,4 +605,3 @@ function escapeHtml(text) {
 
 // Initialize App
 renderAll();
-
