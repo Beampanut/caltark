@@ -31,11 +31,13 @@ let weightLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEIGHT_LOGS)) || [
 ];
 let currentBase64Image = null;
 let weightChartInstance = null;
+let isProfileUnlocked = false;
 
 // ==========================================
 // 2. DOM ELEMENTS
 // ==========================================
 const el = {
+  appHeader: document.getElementById('appHeader'),
   splashScreen: document.getElementById('splashScreen'),
   toastContainer: document.getElementById('toastContainer'),
   currentDateText: document.getElementById('currentDateText'),
@@ -55,7 +57,11 @@ const el = {
   modeBtns: document.querySelectorAll('.mode-btn'),
   modePhoto: document.getElementById('mode-photo'),
   modeText: document.getElementById('mode-text'),
-  foodImageInput: document.getElementById('foodImageInput'),
+  foodCameraInput: document.getElementById('foodCameraInput'),
+  foodGalleryInput: document.getElementById('foodGalleryInput'),
+  pickCameraBtn: document.getElementById('pickCameraBtn'),
+  pickGalleryBtn: document.getElementById('pickGalleryBtn'),
+  uploadArea: document.getElementById('uploadArea'),
   uploadPlaceholder: document.getElementById('uploadPlaceholder'),
   imagePreview: document.getElementById('imagePreview'),
   photoExtraNoteInput: document.getElementById('photoExtraNoteInput'),
@@ -83,10 +89,15 @@ const el = {
   weightHistoryList: document.getElementById('weightHistoryList'),
 
   // Profile & Settings
+  profileAvatarLabel: document.getElementById('profileAvatarLabel'),
   avatarInput: document.getElementById('avatarInput'),
   profileAvatarImg: document.getElementById('profileAvatarImg'),
   profileAvatarInitial: document.getElementById('profileAvatarInitial'),
+  toggleProfileLockBtn: document.getElementById('toggleProfileLockBtn'),
+  changeAvatarBtn: document.getElementById('changeAvatarBtn'),
   removeAvatarBtn: document.getElementById('removeAvatarBtn'),
+  profileLockBadge: document.getElementById('profileLockBadge'),
+  profileFieldset: document.getElementById('profileFieldset'),
   displayProfileName: document.getElementById('displayProfileName'),
   displayProfileSub: document.getElementById('displayProfileSub'),
   profileForm: document.getElementById('profileForm'),
@@ -173,7 +184,7 @@ function calculateMetrics(p) {
 }
 
 // ==========================================
-// 5. UI RENDERING
+// 5. UI RENDERING & PROFILE LOCK GUARD
 // ==========================================
 function getTodayString() {
   return new Date().toISOString().split('T')[0];
@@ -185,12 +196,38 @@ function formatThaiDate(dateStr) {
 }
 
 function switchTab(targetId) {
+  if (targetId !== 'tab-settings' && isProfileUnlocked) {
+    setProfileLockState(false, false);
+  }
+
   document.querySelectorAll('.nav-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.target === targetId);
   });
   document.querySelectorAll('.tab-view').forEach(v => {
     v.classList.toggle('active', v.id === targetId);
   });
+}
+
+function setProfileLockState(unlocked, notify = true) {
+  isProfileUnlocked = Boolean(unlocked);
+  el.profileFieldset.disabled = !isProfileUnlocked;
+  el.avatarInput.disabled = !isProfileUnlocked;
+  el.profileAvatarLabel.classList.toggle('locked', !isProfileUnlocked);
+  el.changeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked);
+  el.removeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked || !profile.avatar);
+
+  if (isProfileUnlocked) {
+    el.profileLockBadge.textContent = 'ปลดล็อกแล้ว';
+    el.toggleProfileLockBtn.textContent = 'ล็อกกลับ';
+    el.toggleProfileLockBtn.className = 'btn btn-ghost btn-sm';
+    if (notify) showToast('ปลดล็อกโหมดแก้ไขโปรไฟล์แล้ว');
+  } else {
+    el.profileLockBadge.textContent = 'ล็อกอยู่';
+    el.toggleProfileLockBtn.textContent = 'ปลดล็อกเพื่อแก้ไข';
+    el.toggleProfileLockBtn.className = 'btn btn-dark btn-sm';
+    el.avatarInput.value = '';
+    if (notify) showToast('ล็อกข้อมูลโปรไฟล์เรียบร้อย');
+  }
 }
 
 function renderProfileIdentity() {
@@ -210,7 +247,7 @@ function renderProfileIdentity() {
     el.profileAvatarImg.src = profile.avatar;
     el.profileAvatarImg.classList.remove('hidden');
     el.profileAvatarInitial.classList.add('hidden');
-    el.removeAvatarBtn.classList.remove('hidden');
+    el.removeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked);
   } else {
     el.headerAvatarImg.classList.add('hidden');
     el.headerAvatarInitial.classList.remove('hidden');
@@ -400,6 +437,28 @@ function resizeImageToDataUrl(file, maxWidth = 800, quality = 0.8) {
   });
 }
 
+async function handleSelectedFoodImage(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+    return;
+  }
+
+  try {
+    const dataUrl = await resizeImageToDataUrl(file, 800, 0.8);
+    currentBase64Image = dataUrl.split(',')[1];
+    el.imagePreview.src = dataUrl;
+    el.imagePreview.classList.remove('hidden');
+    el.uploadPlaceholder.classList.add('hidden');
+    el.clearImageBtn.classList.remove('hidden');
+    el.analyzePhotoBtn.disabled = false;
+    el.aiStatusBox.classList.add('hidden');
+    showToast('เลือกรูปภาพพร้อมให้ AI วิเคราะห์แล้ว');
+  } catch (err) {
+    showToast('ไม่สามารถเปิดรูปภาพนี้ได้', 'error');
+  }
+}
+
 async function callGemini(parts) {
   const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (!apiKey) {
@@ -524,7 +583,24 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 el.headerAvatarBtn.addEventListener('click', () => switchTab('tab-settings'));
 
+el.toggleProfileLockBtn.addEventListener('click', () => {
+  if (isProfileUnlocked) {
+    renderAll();
+    setProfileLockState(false, true);
+  } else {
+    setProfileLockState(true, true);
+  }
+});
+
+el.profileAvatarLabel.addEventListener('click', (e) => {
+  if (!isProfileUnlocked) {
+    e.preventDefault();
+    showToast('กด "ปลดล็อกเพื่อแก้ไข" ก่อนเปลี่ยนรูปโปรไฟล์', 'error');
+  }
+});
+
 el.avatarInput.addEventListener('change', async (e) => {
+  if (!isProfileUnlocked) return;
   const file = e.target.files?.[0];
   if (!file) return;
 
@@ -536,6 +612,7 @@ el.avatarInput.addEventListener('change', async (e) => {
 });
 
 el.removeAvatarBtn.addEventListener('click', () => {
+  if (!isProfileUnlocked) return;
   profile.avatar = '';
   el.avatarInput.value = '';
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
@@ -555,23 +632,55 @@ el.modeBtns.forEach(btn => {
   });
 });
 
-el.foodImageInput.addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
+el.pickCameraBtn.addEventListener('click', () => {
+  el.foodCameraInput.click();
+});
 
-  const dataUrl = await resizeImageToDataUrl(file, 800, 0.8);
-  currentBase64Image = dataUrl.split(',')[1];
-  el.imagePreview.src = dataUrl;
-  el.imagePreview.classList.remove('hidden');
-  el.uploadPlaceholder.classList.add('hidden');
-  el.clearImageBtn.classList.remove('hidden');
-  el.analyzePhotoBtn.disabled = false;
-  el.aiStatusBox.classList.add('hidden');
+el.pickGalleryBtn.addEventListener('click', () => {
+  el.foodGalleryInput.click();
+});
+
+el.uploadArea.addEventListener('click', () => {
+  el.foodGalleryInput.click();
+});
+
+el.uploadArea.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    el.foodGalleryInput.click();
+  }
+});
+
+el.uploadArea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  el.uploadArea.classList.add('drag-over');
+});
+
+el.uploadArea.addEventListener('dragleave', () => {
+  el.uploadArea.classList.remove('drag-over');
+});
+
+el.uploadArea.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  el.uploadArea.classList.remove('drag-over');
+  const file = e.dataTransfer?.files?.[0];
+  await handleSelectedFoodImage(file);
+});
+
+el.foodCameraInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  await handleSelectedFoodImage(file);
+});
+
+el.foodGalleryInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  await handleSelectedFoodImage(file);
 });
 
 el.clearImageBtn.addEventListener('click', () => {
   currentBase64Image = null;
-  el.foodImageInput.value = '';
+  el.foodCameraInput.value = '';
+  el.foodGalleryInput.value = '';
   el.photoExtraNoteInput.value = '';
   el.imagePreview.classList.add('hidden');
   el.uploadPlaceholder.classList.remove('hidden');
@@ -652,6 +761,11 @@ el.weightForm.addEventListener('submit', (e) => {
 
 el.profileForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  if (!isProfileUnlocked) {
+    showToast('กรุณาปลดล็อกโปรไฟล์ก่อนบันทึก', 'error');
+    return;
+  }
+
   const newWeight = Number(el.weightInput.value);
   const weightChanged = newWeight !== profile.weight;
 
@@ -673,7 +787,8 @@ el.profileForm.addEventListener('submit', (e) => {
 
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   renderAll();
-  showToast('บันทึกข้อมูลโปรไฟล์และเป้าหมายแล้ว');
+  setProfileLockState(false, false);
+  showToast('บันทึกและล็อกข้อมูลโปรไฟล์เรียบร้อย');
 });
 
 function updateApiStatus() {
@@ -725,14 +840,15 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-// Initialize App
-renderAll();
-dismissSplashScreen();
-
-
 function syncHeaderScrollState() {
   if (!el.appHeader) return;
   el.appHeader.classList.toggle('scrolled', window.scrollY > 18);
 }
 
 window.addEventListener('scroll', syncHeaderScrollState, { passive: true });
+
+// Initialize App
+renderAll();
+setProfileLockState(false, false);
+syncHeaderScrollState();
+dismissSplashScreen();

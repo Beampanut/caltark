@@ -69,7 +69,6 @@
       </div>
     </header>
 
-
     <!-- Main Content -->
     <main class="main-content">
       <!-- TAB 1: TODAY / FOOD LOG -->
@@ -106,23 +105,39 @@
           </div>
 
           <div class="mode-switch" role="tablist">
-            <button type="button" class="mode-btn active" data-mode="photo">ถ่ายรูปอาหาร</button>
+            <button type="button" class="mode-btn active" data-mode="photo">รูปอาหาร</button>
             <button type="button" class="mode-btn" data-mode="text">พิมพ์รายละเอียดมื้อ</button>
           </div>
 
-          <!-- Mode 1: Photo + Optional Note -->
+          <!-- Mode 1: Photo (Camera + Gallery Upload) + Optional Note -->
           <div id="mode-photo" class="mode-panel active">
-            <label for="foodImageInput" class="upload-area" id="uploadArea">
-              <input type="file" id="foodImageInput" accept="image/*" capture="environment" hidden />
-              <div class="upload-placeholder" id="uploadPlaceholder">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <input type="file" id="foodCameraInput" accept="image/*" capture="environment" hidden />
+            <input type="file" id="foodGalleryInput" accept="image/*" hidden />
+
+            <div class="photo-pick-row">
+              <button type="button" id="pickCameraBtn" class="btn btn-primary btn-pick">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
                   <circle cx="12" cy="13" r="3"></circle>
                 </svg>
-                <span>ถ่ายรูปหรือเลือกรูปอาหาร</span>
+                <span>ถ่ายรูป</span>
+              </button>
+              <button type="button" id="pickGalleryBtn" class="btn btn-primary btn-pick">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+                <span>เลือกรูปภาพ</span>
+              </button>
+            </div>
+
+            <div class="upload-area" id="uploadArea" role="button" tabindex="0" aria-label="เลือกรูปภาพอาหาร">
+              <div class="upload-placeholder" id="uploadPlaceholder">
+                <span>แตะเพื่อเลือกรูปจากเครื่อง หรือลากรูปมาวาง</span>
               </div>
               <img id="imagePreview" class="image-preview hidden" alt="Food preview" />
-            </label>
+            </div>
 
             <div class="form-group extra-note-group">
               <input type="text" id="photoExtraNoteInput" placeholder="รายละเอียดเพิ่มเติม เช่น ไม่ใส่น้ำมัน, กินครึ่งกล่อง" />
@@ -222,8 +237,8 @@
         <!-- Large Profile Avatar & Identity Card -->
         <div class="card profile-card">
           <div class="profile-hero">
-            <label for="avatarInput" class="avatar-upload-box-lg" title="แตะเพื่อเปลี่ยนรูปโปรไฟล์">
-              <input type="file" id="avatarInput" accept="image/*" hidden />
+            <label for="avatarInput" class="avatar-upload-box-lg" id="profileAvatarLabel" title="ปลดล็อกก่อนเพื่อเปลี่ยนรูปโปรไฟล์">
+              <input type="file" id="avatarInput" accept="image/*" hidden disabled />
               <img id="profileAvatarImg" class="hidden" alt="Profile" />
               <span id="profileAvatarInitial" class="avatar-initial-lg">M</span>
               <span class="avatar-camera-badge" aria-hidden="true">
@@ -238,7 +253,8 @@
               <h2 id="displayProfileName">MEMBER</h2>
               <p class="profile-sub" id="displayProfileSub">ชาย • 176 ซม. • 76.2 กก.</p>
               <div class="profile-btn-row">
-                <label for="avatarInput" class="btn btn-primary btn-sm">เปลี่ยนรูป</label>
+                <button type="button" id="toggleProfileLockBtn" class="btn btn-dark btn-sm">ปลดล็อกเพื่อแก้ไข</button>
+                <label for="avatarInput" id="changeAvatarBtn" class="btn btn-primary btn-sm hidden">เปลี่ยนรูป</label>
                 <button type="button" id="removeAvatarBtn" class="btn btn-ghost btn-sm hidden">ลบรูป</button>
               </div>
             </div>
@@ -258,62 +274,64 @@
           </div>
         </div>
 
-        <!-- Body & Goal Settings -->
+        <!-- Body & Goal Settings (Locked Until Unlocked) -->
         <div class="card">
           <div class="section-head">
             <h2>ข้อมูลร่างกายและเป้าหมาย</h2>
-            <span class="tag">โปรไฟล์ผู้ชาย</span>
+            <span class="tag" id="profileLockBadge">ล็อกอยู่</span>
           </div>
 
           <form id="profileForm" class="settings-form">
-            <div class="form-group">
-              <label for="displayNameInput">ชื่อแสดงผล</label>
-              <input type="text" id="displayNameInput" maxlength="24" placeholder="ชื่อของคุณ" required />
-            </div>
-
-            <div class="form-row-3">
+            <fieldset id="profileFieldset" class="profile-fieldset" disabled>
               <div class="form-group">
-                <label for="heightInput">ส่วนสูง (ซม.)</label>
-                <input type="number" id="heightInput" step="0.5" min="120" max="230" required />
+                <label for="displayNameInput">ชื่อแสดงผล</label>
+                <input type="text" id="displayNameInput" maxlength="24" placeholder="ชื่อของคุณ" required />
+              </div>
+
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="heightInput">ส่วนสูง (ซม.)</label>
+                  <input type="number" id="heightInput" step="0.5" min="120" max="230" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="weightInput">น้ำหนัก (กก.)</label>
+                  <input type="number" id="weightInput" step="0.1" min="30" max="250" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="ageInput">อายุ (ปี)</label>
+                  <input type="number" id="ageInput" min="15" max="90" required />
+                </div>
               </div>
 
               <div class="form-group">
-                <label for="weightInput">น้ำหนัก (กก.)</label>
-                <input type="number" id="weightInput" step="0.1" min="30" max="250" required />
+                <label for="activitySelect">ระดับกิจกรรมต่อสัปดาห์</label>
+                <select id="activitySelect">
+                  <option value="1.2">นั่งทำงานเป็นหลัก (ไม่ออกกำลังกาย)</option>
+                  <option value="1.375">ออกกำลังกายเบาๆ 1-3 วัน/สัปดาห์</option>
+                  <option value="1.55" selected>ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์</option>
+                  <option value="1.725">ออกกำลังกายหนัก 6-7 วัน/สัปดาห์</option>
+                </select>
               </div>
 
-              <div class="form-group">
-                <label for="ageInput">อายุ (ปี)</label>
-                <input type="number" id="ageInput" min="15" max="90" required />
+              <div class="divider"></div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="goalLossInput">ต้องการลด (กก.)</label>
+                  <input type="number" id="goalLossInput" step="0.5" min="0" max="30" required />
+                </div>
+                <div class="form-group">
+                  <label for="goalDaysInput">ภายในเวลา (วัน)</label>
+                  <input type="number" id="goalDaysInput" min="7" max="365" required />
+                </div>
               </div>
-            </div>
 
-            <div class="form-group">
-              <label for="activitySelect">ระดับกิจกรรมต่อสัปดาห์</label>
-              <select id="activitySelect">
-                <option value="1.2">นั่งทำงานเป็นหลัก (ไม่ออกกำลังกาย)</option>
-                <option value="1.375">ออกกำลังกายเบาๆ 1-3 วัน/สัปดาห์</option>
-                <option value="1.55" selected>ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์</option>
-                <option value="1.725">ออกกำลังกายหนัก 6-7 วัน/สัปดาห์</option>
-              </select>
-            </div>
+              <div class="analysis-box" id="planAnalysisBox"></div>
 
-            <div class="divider"></div>
-
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="goalLossInput">ต้องการลด (กก.)</label>
-                <input type="number" id="goalLossInput" step="0.5" min="0" max="30" required />
-              </div>
-              <div class="form-group">
-                <label for="goalDaysInput">ภายในเวลา (วัน)</label>
-                <input type="number" id="goalDaysInput" min="7" max="365" required />
-              </div>
-            </div>
-
-            <div class="analysis-box" id="planAnalysisBox"></div>
-
-            <button type="submit" class="btn btn-dark full-width">บันทึกการตั้งค่า</button>
+              <button type="submit" id="saveProfileBtn" class="btn btn-dark full-width">บันทึกและล็อกโปรไฟล์</button>
+            </fieldset>
           </form>
         </div>
       </section>

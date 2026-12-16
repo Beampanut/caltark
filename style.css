@@ -262,7 +262,6 @@ body {
   object-fit: cover;
 }
 
-
 /* Main Content */
 .main-content {
   flex: 1;
@@ -336,6 +335,14 @@ body {
   overflow: hidden;
   flex-shrink: 0;
   border: 2px solid var(--border-color);
+}
+
+.avatar-upload-box-lg.locked {
+  cursor: default;
+}
+
+.avatar-upload-box-lg.locked .avatar-camera-badge {
+  opacity: 0.55;
 }
 
 .avatar-upload-box-lg img {
@@ -557,7 +564,20 @@ body {
   margin-bottom: 10px;
 }
 
-/* AI Scanner */
+/* Photo Picker Buttons & AI Scanner */
+.photo-pick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.btn-pick {
+  gap: 7px;
+  font-size: 13px;
+  padding: 10px 12px;
+}
+
 .upload-area {
   display: flex;
   align-items: center;
@@ -570,6 +590,11 @@ body {
   cursor: pointer;
   overflow: hidden;
   margin-bottom: 10px;
+}
+
+.upload-area.drag-over {
+  border-color: var(--accent);
+  background: #EFEFED;
 }
 
 .upload-placeholder {
@@ -781,11 +806,23 @@ input:focus, select:focus, textarea:focus {
   width: 100%;
 }
 
-/* Settings */
+/* Settings & Profile Lock Guard */
 .settings-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.profile-fieldset {
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: opacity 0.2s ease;
+}
+
+.profile-fieldset:disabled {
+  opacity: 0.72;
 }
 
 .form-group label {
