@@ -9,17 +9,22 @@ const STORAGE_KEYS = {
 };
 
 const defaultProfile = {
+  name: 'MEMBER',
+  avatar: '',
   height: 176,
   weight: 76.2,
   age: 23,
-  activity: 1.55, // ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์
+  activity: 1.55,
   goalLossKg: 1.0,
   goalDays: 30,
   startDate: new Date().toISOString().split('T')[0],
   startWeight: 76.2
 };
 
-let profile = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILE)) || { ...defaultProfile };
+let profile = {
+  ...defaultProfile,
+  ...(JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILE)) || {})
+};
 let foodLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.FOOD_LOGS)) || [];
 let weightLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEIGHT_LOGS)) || [
   { date: defaultProfile.startDate, weight: defaultProfile.weight }
@@ -31,8 +36,13 @@ let weightChartInstance = null;
 // 2. DOM ELEMENTS
 // ==========================================
 const el = {
+  toastContainer: document.getElementById('toastContainer'),
   currentDateText: document.getElementById('currentDateText'),
   headerBmiBadge: document.getElementById('headerBmiBadge'),
+  headerAvatarBtn: document.getElementById('headerAvatarBtn'),
+  headerAvatarImg: document.getElementById('headerAvatarImg'),
+  headerAvatarInitial: document.getElementById('headerAvatarInitial'),
+
   eatenCalText: document.getElementById('eatenCalText'),
   targetCalText: document.getElementById('targetCalText'),
   remainingCalText: document.getElementById('remainingCalText'),
@@ -71,8 +81,15 @@ const el = {
   statBmiCategory: document.getElementById('statBmiCategory'),
   weightHistoryList: document.getElementById('weightHistoryList'),
 
-  // Settings
+  // Profile & Settings
+  avatarInput: document.getElementById('avatarInput'),
+  profileAvatarImg: document.getElementById('profileAvatarImg'),
+  profileAvatarInitial: document.getElementById('profileAvatarInitial'),
+  removeAvatarBtn: document.getElementById('removeAvatarBtn'),
+  displayProfileName: document.getElementById('displayProfileName'),
+  displayProfileSub: document.getElementById('displayProfileSub'),
   profileForm: document.getElementById('profileForm'),
+  displayNameInput: document.getElementById('displayNameInput'),
   heightInput: document.getElementById('heightInput'),
   weightInput: document.getElementById('weightInput'),
   ageInput: document.getElementById('ageInput'),
@@ -81,7 +98,10 @@ const el = {
   goalDaysInput: document.getElementById('goalDaysInput'),
   planAnalysisBox: document.getElementById('planAnalysisBox'),
 
-  // API Key
+  // API Modal
+  openApiModalBtn: document.getElementById('openApiModalBtn'),
+  apiModalBackdrop: document.getElementById('apiModalBackdrop'),
+  closeApiModalBtn: document.getElementById('closeApiModalBtn'),
   apiStatusTag: document.getElementById('apiStatusTag'),
   apiKeyInput: document.getElementById('apiKeyInput'),
   saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
@@ -89,7 +109,29 @@ const el = {
 };
 
 // ==========================================
-// 3. NUTRITION & BMI CALCULATIONS (Male Formula)
+// 3. MINIMAL TOAST POPUP
+// ==========================================
+function showToast(message, type = 'success') {
+  const toast = document.createElement('div');
+  toast.className = `toast ${type === 'error' ? 'error' : ''}`;
+  toast.innerHTML = `
+    <span class="toast-dot"></span>
+    <span>${escapeHtml(message)}</span>
+  `;
+  el.toastContainer.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    toast.classList.add('show');
+  });
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 260);
+  }, 2600);
+}
+
+// ==========================================
+// 4. NUTRITION & BMI CALCULATIONS (Male Formula)
 // ==========================================
 function calculateMetrics(p) {
   const heightM = p.height / 100;
@@ -123,7 +165,7 @@ function calculateMetrics(p) {
 }
 
 // ==========================================
-// 4. UI RENDERING
+// 5. UI RENDERING
 // ==========================================
 function getTodayString() {
   return new Date().toISOString().split('T')[0];
@@ -134,12 +176,50 @@ function formatThaiDate(dateStr) {
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function switchTab(targetId) {
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.target === targetId);
+  });
+  document.querySelectorAll('.tab-view').forEach(v => {
+    v.classList.toggle('active', v.id === targetId);
+  });
+}
+
+function renderProfileIdentity() {
+  const cleanName = (profile.name || 'MEMBER').trim();
+  const initial = cleanName.charAt(0).toUpperCase() || 'M';
+
+  el.displayProfileName.textContent = cleanName;
+  el.displayProfileSub.textContent = `ชาย • ${profile.height} ซม. • ${profile.weight} กก.`;
+  el.headerAvatarInitial.textContent = initial;
+  el.profileAvatarInitial.textContent = initial;
+
+  if (profile.avatar) {
+    el.headerAvatarImg.src = profile.avatar;
+    el.headerAvatarImg.classList.remove('hidden');
+    el.headerAvatarInitial.classList.add('hidden');
+
+    el.profileAvatarImg.src = profile.avatar;
+    el.profileAvatarImg.classList.remove('hidden');
+    el.profileAvatarInitial.classList.add('hidden');
+    el.removeAvatarBtn.classList.remove('hidden');
+  } else {
+    el.headerAvatarImg.classList.add('hidden');
+    el.headerAvatarInitial.classList.remove('hidden');
+
+    el.profileAvatarImg.classList.add('hidden');
+    el.profileAvatarInitial.classList.remove('hidden');
+    el.removeAvatarBtn.classList.add('hidden');
+  }
+}
+
 function renderAll() {
   const metrics = calculateMetrics(profile);
   const today = getTodayString();
 
   el.currentDateText.textContent = formatThaiDate(today);
   el.headerBmiBadge.textContent = `BMI ${metrics.bmi}`;
+  renderProfileIdentity();
 
   const todaysFoods = foodLogs.filter(item => item.date === today);
   const eaten = todaysFoods.reduce((sum, item) => sum + Number(item.calories), 0);
@@ -265,6 +345,7 @@ function renderWeightChart(metrics) {
 }
 
 function renderSettingsForm(metrics) {
+  el.displayNameInput.value = profile.name || 'MEMBER';
   el.heightInput.value = profile.height;
   el.weightInput.value = profile.weight;
   el.ageInput.value = profile.age;
@@ -287,9 +368,9 @@ function renderSettingsForm(metrics) {
 }
 
 // ==========================================
-// 5. IMAGE PROCESSING & GEMINI 3.5 FLASH LITE AI
+// 6. IMAGE PROCESSING & GEMINI 3.5 FLASH LITE AI
 // ==========================================
-function resizeImageToBase64(file, maxWidth = 800) {
+function resizeImageToDataUrl(file, maxWidth = 800, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -301,8 +382,7 @@ function resizeImageToBase64(file, maxWidth = 800) {
         canvas.height = img.height * scale;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        resolve(dataUrl.split(',')[1]);
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -315,7 +395,7 @@ function resizeImageToBase64(file, maxWidth = 800) {
 async function callGemini(parts) {
   const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (!apiKey) {
-    throw new Error('กรุณาใส่ Gemini API Key ในแท็บ "ตั้งค่า" ก่อนใช้งาน');
+    throw new Error('กรุณาตั้งค่า Gemini API Key ในเมนูตั้งค่าก่อนใช้งาน');
   }
 
   const response = await fetch(
@@ -375,8 +455,10 @@ async function analyzeFoodFromPhoto() {
       el.aiNoteText.classList.remove('hidden');
     }
     showStatus('วิเคราะห์เสร็จสิ้น สามารถแก้ไขตัวเลขก่อนกดบันทึกได้');
+    showToast('วิเคราะห์แคลอรี่จากภาพเรียบร้อย');
   } catch (error) {
     showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
+    showToast(error.message, 'error');
   } finally {
     el.analyzePhotoBtn.disabled = false;
     el.analyzePhotoBtn.textContent = 'วิเคราะห์จากรูป';
@@ -386,7 +468,7 @@ async function analyzeFoodFromPhoto() {
 async function analyzeFoodFromText() {
   const description = el.mealTextInput.value.trim();
   if (!description) {
-    showStatus('กรุณาพิมพ์รายละเอียดอาหารที่กินไปก่อนครับ');
+    showToast('กรุณาพิมพ์รายละเอียดอาหารที่กินไปก่อน', 'error');
     return;
   }
 
@@ -410,8 +492,10 @@ async function analyzeFoodFromText() {
       el.aiNoteText.classList.remove('hidden');
     }
     showStatus('ประเมินแคลอรี่เบื้องต้นเสร็จแล้ว ตรวจสอบหรือปรับแก้ตัวเลขได้ก่อนบันทึก');
+    showToast('ประเมินแคลอรี่เบื้องต้นเรียบร้อย');
   } catch (error) {
     showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
+    showToast(error.message, 'error');
   } finally {
     el.analyzeTextBtn.disabled = false;
     el.analyzeTextBtn.textContent = 'ประเมินแคลอรี่จากข้อความ';
@@ -424,16 +508,34 @@ function showStatus(msg) {
 }
 
 // ==========================================
-// 6. EVENT LISTENERS
+// 7. EVENT LISTENERS
 // ==========================================
 // Bottom Navigation Tabs
 document.querySelectorAll('.nav-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById(btn.dataset.target).classList.add('active');
-  });
+  btn.addEventListener('click', () => switchTab(btn.dataset.target));
+});
+
+// Header Avatar shortcut to Settings
+el.headerAvatarBtn.addEventListener('click', () => switchTab('tab-settings'));
+
+// Profile Avatar Upload & Remove
+el.avatarInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  const dataUrl = await resizeImageToDataUrl(file, 256, 0.85);
+  profile.avatar = dataUrl;
+  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  renderProfileIdentity();
+  showToast('อัปเดตรูปโปรไฟล์เรียบร้อย');
+});
+
+el.removeAvatarBtn.addEventListener('click', () => {
+  profile.avatar = '';
+  el.avatarInput.value = '';
+  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  renderProfileIdentity();
+  showToast('ลบรูปโปรไฟล์แล้ว');
 });
 
 // AI Mode Switch (Photo vs Text)
@@ -449,13 +551,14 @@ el.modeBtns.forEach(btn => {
   });
 });
 
-// Image Selection
+// Food Image Selection
 el.foodImageInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  currentBase64Image = await resizeImageToBase64(file);
-  el.imagePreview.src = `data:image/jpeg;base64,${currentBase64Image}`;
+  const dataUrl = await resizeImageToDataUrl(file, 800, 0.8);
+  currentBase64Image = dataUrl.split(',')[1];
+  el.imagePreview.src = dataUrl;
   el.imagePreview.classList.remove('hidden');
   el.uploadPlaceholder.classList.add('hidden');
   el.clearImageBtn.classList.remove('hidden');
@@ -503,6 +606,7 @@ el.foodForm.addEventListener('submit', (e) => {
   el.mealTextInput.value = '';
   el.aiNoteText.classList.add('hidden');
   renderAll();
+  showToast(`บันทึก "${name}" (${calories} kcal) แล้ว`);
 });
 
 // Delete Food Item
@@ -512,6 +616,7 @@ el.foodList.addEventListener('click', (e) => {
     foodLogs = foodLogs.filter(item => item.id !== id);
     localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
     renderAll();
+    showToast('ลบรายการอาหารแล้ว');
   }
 });
 
@@ -521,6 +626,7 @@ el.clearTodayBtn.addEventListener('click', () => {
   foodLogs = foodLogs.filter(item => item.date !== today);
   localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
   renderAll();
+  showToast('ล้างรายการอาหารวันนี้แล้ว');
 });
 
 // Log Weight
@@ -542,6 +648,7 @@ el.weightForm.addEventListener('submit', (e) => {
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   el.newWeightInput.value = '';
   renderAll();
+  showToast(`บันทึกน้ำหนัก ${w.toFixed(1)} กก. เรียบร้อย`);
 });
 
 // Save Settings
@@ -550,6 +657,7 @@ el.profileForm.addEventListener('submit', (e) => {
   const newWeight = Number(el.weightInput.value);
   const weightChanged = newWeight !== profile.weight;
 
+  profile.name = el.displayNameInput.value.trim() || 'MEMBER';
   profile.height = Number(el.heightInput.value);
   profile.weight = newWeight;
   profile.age = Number(el.ageInput.value);
@@ -567,10 +675,10 @@ el.profileForm.addEventListener('submit', (e) => {
 
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   renderAll();
-  alert('บันทึกการตั้งค่าเรียบร้อย');
+  showToast('บันทึกข้อมูลโปรไฟล์และเป้าหมายแล้ว');
 });
 
-// API Key Management
+// API Modal & Key Management
 function updateApiStatus() {
   const key = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (key) {
@@ -584,17 +692,36 @@ function updateApiStatus() {
   }
 }
 
+el.openApiModalBtn.addEventListener('click', () => {
+  el.apiModalBackdrop.classList.remove('hidden');
+});
+
+el.closeApiModalBtn.addEventListener('click', () => {
+  el.apiModalBackdrop.classList.add('hidden');
+});
+
+el.apiModalBackdrop.addEventListener('click', (e) => {
+  if (e.target === el.apiModalBackdrop) {
+    el.apiModalBackdrop.classList.add('hidden');
+  }
+});
+
 el.saveApiKeyBtn.addEventListener('click', () => {
   const key = el.apiKeyInput.value.trim();
-  if (!key) return;
+  if (!key) {
+    showToast('กรุณาวางรหัส API Key ก่อนบันทึก', 'error');
+    return;
+  }
   localStorage.setItem(STORAGE_KEYS.API_KEY, key);
   updateApiStatus();
-  alert('บันทึก API Key เรียบร้อย');
+  el.apiModalBackdrop.classList.add('hidden');
+  showToast('เชื่อมต่อ Gemini API Key เรียบร้อย');
 });
 
 el.removeApiKeyBtn.addEventListener('click', () => {
   localStorage.removeItem(STORAGE_KEYS.API_KEY);
   updateApiStatus();
+  showToast('ลบ API Key ออกจากเครื่องแล้ว');
 });
 
 function escapeHtml(text) {
