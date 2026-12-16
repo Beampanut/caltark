@@ -18,6 +18,18 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
+  <!-- Splash Loading Screen -->
+  <div id="splashScreen" class="splash-screen" aria-hidden="true">
+    <div class="splash-content">
+      <div class="splash-ring-wrap">
+        <div class="splash-spinner"></div>
+        <div class="splash-mark">C</div>
+      </div>
+      <div class="splash-brand">CALTRACK</div>
+      <div class="splash-sub">MINIMAL NUTRITION &amp; WEIGHT</div>
+    </div>
+  </div>
+
   <!-- Minimal Toast Notification -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -65,7 +77,7 @@
           </div>
         </div>
 
-        <!-- AI Food Analyzer Card (Photo + Extra Note OR Text-Only) -->
+        <!-- AI Food Analyzer Card -->
         <div class="card scanner-card">
           <div class="section-head">
             <h2>วิเคราะห์อาหารด้วย AI</h2>
@@ -82,9 +94,9 @@
             <label for="foodImageInput" class="upload-area" id="uploadArea">
               <input type="file" id="foodImageInput" accept="image/*" capture="environment" hidden />
               <div class="upload-placeholder" id="uploadPlaceholder">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                  <circle cx="12" cy="13" r="4"></circle>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                  <circle cx="12" cy="13" r="3"></circle>
                 </svg>
                 <span>ถ่ายรูปหรือเลือกรูปอาหาร</span>
               </div>
@@ -186,22 +198,42 @@
 
       <!-- TAB 3: PROFILE & SETTINGS -->
       <section id="tab-settings" class="tab-view">
-        <!-- Profile Avatar & Identity Card -->
+        <!-- Large Profile Avatar & Identity Card -->
         <div class="card profile-card">
-          <div class="profile-header">
-            <label for="avatarInput" class="avatar-upload-box" title="เปลี่ยนรูปโปรไฟล์">
+          <div class="profile-hero">
+            <label for="avatarInput" class="avatar-upload-box-lg" title="แตะเพื่อเปลี่ยนรูปโปรไฟล์">
               <input type="file" id="avatarInput" accept="image/*" hidden />
               <img id="profileAvatarImg" class="hidden" alt="Profile" />
-              <span id="profileAvatarInitial" class="avatar-initial">M</span>
-              <span class="avatar-edit-pill">แก้ไข</span>
+              <span id="profileAvatarInitial" class="avatar-initial-lg">M</span>
+              <span class="avatar-camera-badge" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                  <circle cx="12" cy="13" r="3"></circle>
+                </svg>
+              </span>
             </label>
-            <div class="profile-meta">
-              <div class="profile-name-row">
-                <h2 id="displayProfileName">MEMBER</h2>
-                <button type="button" id="removeAvatarBtn" class="text-btn hidden">ลบรูป</button>
-              </div>
+
+            <div class="profile-hero-info">
+              <h2 id="displayProfileName">MEMBER</h2>
               <p class="profile-sub" id="displayProfileSub">ชาย • 176 ซม. • 76.2 กก.</p>
+              <div class="profile-btn-row">
+                <label for="avatarInput" class="btn btn-primary btn-sm">เปลี่ยนรูป</label>
+                <button type="button" id="removeAvatarBtn" class="btn btn-ghost btn-sm hidden">ลบรูป</button>
+              </div>
             </div>
+          </div>
+
+          <div class="profile-extra-trigger-wrap">
+            <button type="button" id="openApiModalBtn" class="secret-api-btn">
+              <span class="secret-api-left">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span>ตั้งค่า API Key (เฉพาะผู้ดูแล)</span>
+              </span>
+              <span class="secret-status-dot" id="apiStatusDot" title="สถานะคีย์"></span>
+            </button>
           </div>
         </div>
 
@@ -263,62 +295,45 @@
             <button type="submit" class="btn btn-dark full-width">บันทึกการตั้งค่า</button>
           </form>
         </div>
-
-        <!-- Hidden API Key Trigger Button -->
-        <button type="button" id="openApiModalBtn" class="card settings-link-card">
-          <div class="settings-link-left">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
-            </svg>
-            <div>
-              <strong>การเชื่อมต่อ AI (API Key)</strong>
-              <span class="label">จัดการคีย์ Gemini 3.5 Flash Lite</span>
-            </div>
-          </div>
-          <div class="settings-link-right">
-            <span class="tag" id="apiStatusTag">ยังไม่เชื่อมต่อ</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </div>
-        </button>
       </section>
     </main>
 
     <!-- Bottom Navigation Bar (iPhone Safe Area) -->
     <nav class="bottom-nav">
       <button type="button" class="nav-btn active" data-target="tab-today">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18"></path>
+          <path d="M17 7.5H9.5a3.25 3.25 0 0 0 0 6.5h5a3.25 3.25 0 0 1 0 6.5H6"></path>
         </svg>
         <span>แคลอรี่</span>
       </button>
       <button type="button" class="nav-btn" data-target="tab-stats">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="m19 9-5 5-4-4-3 3"></path>
         </svg>
         <span>สถิติน้ำหนัก</span>
       </button>
       <button type="button" class="nav-btn" data-target="tab-settings">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
           <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         </svg>
         <span>ตั้งค่า</span>
       </button>
     </nav>
   </div>
 
-  <!-- Modal: Gemini API Key Settings -->
+  <!-- Hidden Modal: Gemini API Key Settings -->
   <div id="apiModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="section-head">
-        <h2 id="apiModalTitle">ตั้งค่า Gemini API Key</h2>
+        <h2 id="apiModalTitle">Gemini API Key</h2>
         <button type="button" id="closeApiModalBtn" class="text-btn">ปิด</button>
       </div>
       <p class="helper-text">
-        คีย์จะถูกบันทึกไว้ในเบราว์เซอร์บนเครื่องของคุณเท่านั้น (LocalStorage) เพื่อใช้เรียกโมเดล Gemini 3.5 Flash Lite
+        คีย์ถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (LocalStorage) สำหรับเรียกใช้งานโมเดล Gemini 3.5 Flash Lite
       </p>
       <div class="form-group">
         <input type="password" id="apiKeyInput" placeholder="วางคีย์ AIzaSy... ที่นี่" />

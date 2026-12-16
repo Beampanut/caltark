@@ -36,6 +36,7 @@ let weightChartInstance = null;
 // 2. DOM ELEMENTS
 // ==========================================
 const el = {
+  splashScreen: document.getElementById('splashScreen'),
   toastContainer: document.getElementById('toastContainer'),
   currentDateText: document.getElementById('currentDateText'),
   headerBmiBadge: document.getElementById('headerBmiBadge'),
@@ -98,19 +99,26 @@ const el = {
   goalDaysInput: document.getElementById('goalDaysInput'),
   planAnalysisBox: document.getElementById('planAnalysisBox'),
 
-  // API Modal
+  // Hidden API Modal
   openApiModalBtn: document.getElementById('openApiModalBtn'),
+  apiStatusDot: document.getElementById('apiStatusDot'),
   apiModalBackdrop: document.getElementById('apiModalBackdrop'),
   closeApiModalBtn: document.getElementById('closeApiModalBtn'),
-  apiStatusTag: document.getElementById('apiStatusTag'),
   apiKeyInput: document.getElementById('apiKeyInput'),
   saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
   removeApiKeyBtn: document.getElementById('removeApiKeyBtn')
 };
 
 // ==========================================
-// 3. MINIMAL TOAST POPUP
+// 3. SPLASH & MINIMAL TOAST POPUP
 // ==========================================
+function dismissSplashScreen() {
+  if (!el.splashScreen) return;
+  setTimeout(() => {
+    el.splashScreen.classList.add('fade-out');
+  }, 550);
+}
+
 function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   toast.className = `toast ${type === 'error' ? 'error' : ''}`;
@@ -395,7 +403,7 @@ function resizeImageToDataUrl(file, maxWidth = 800, quality = 0.8) {
 async function callGemini(parts) {
   const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (!apiKey) {
-    throw new Error('กรุณาตั้งค่า Gemini API Key ในเมนูตั้งค่าก่อนใช้งาน');
+    throw new Error('ยังไม่ได้ตั้งค่า Gemini API Key');
   }
 
   const response = await fetch(
@@ -510,20 +518,17 @@ function showStatus(msg) {
 // ==========================================
 // 7. EVENT LISTENERS
 // ==========================================
-// Bottom Navigation Tabs
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => switchTab(btn.dataset.target));
 });
 
-// Header Avatar shortcut to Settings
 el.headerAvatarBtn.addEventListener('click', () => switchTab('tab-settings'));
 
-// Profile Avatar Upload & Remove
 el.avatarInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  const dataUrl = await resizeImageToDataUrl(file, 256, 0.85);
+  const dataUrl = await resizeImageToDataUrl(file, 360, 0.85);
   profile.avatar = dataUrl;
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   renderProfileIdentity();
@@ -538,7 +543,6 @@ el.removeAvatarBtn.addEventListener('click', () => {
   showToast('ลบรูปโปรไฟล์แล้ว');
 });
 
-// AI Mode Switch (Photo vs Text)
 el.modeBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     el.modeBtns.forEach(b => b.classList.remove('active'));
@@ -551,7 +555,6 @@ el.modeBtns.forEach(btn => {
   });
 });
 
-// Food Image Selection
 el.foodImageInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -581,7 +584,6 @@ el.clearImageBtn.addEventListener('click', () => {
 el.analyzePhotoBtn.addEventListener('click', analyzeFoodFromPhoto);
 el.analyzeTextBtn.addEventListener('click', analyzeFoodFromText);
 
-// Add Food
 el.foodForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = el.foodNameInput.value.trim();
@@ -609,7 +611,6 @@ el.foodForm.addEventListener('submit', (e) => {
   showToast(`บันทึก "${name}" (${calories} kcal) แล้ว`);
 });
 
-// Delete Food Item
 el.foodList.addEventListener('click', (e) => {
   if (e.target.classList.contains('del-btn')) {
     const id = Number(e.target.dataset.id);
@@ -620,7 +621,6 @@ el.foodList.addEventListener('click', (e) => {
   }
 });
 
-// Clear Today's Food
 el.clearTodayBtn.addEventListener('click', () => {
   const today = getTodayString();
   foodLogs = foodLogs.filter(item => item.date !== today);
@@ -629,7 +629,6 @@ el.clearTodayBtn.addEventListener('click', () => {
   showToast('ล้างรายการอาหารวันนี้แล้ว');
 });
 
-// Log Weight
 el.weightForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const w = Number(el.newWeightInput.value);
@@ -651,7 +650,6 @@ el.weightForm.addEventListener('submit', (e) => {
   showToast(`บันทึกน้ำหนัก ${w.toFixed(1)} กก. เรียบร้อย`);
 });
 
-// Save Settings
 el.profileForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const newWeight = Number(el.weightInput.value);
@@ -678,16 +676,13 @@ el.profileForm.addEventListener('submit', (e) => {
   showToast('บันทึกข้อมูลโปรไฟล์และเป้าหมายแล้ว');
 });
 
-// API Modal & Key Management
 function updateApiStatus() {
   const key = localStorage.getItem(STORAGE_KEYS.API_KEY);
   if (key) {
-    el.apiStatusTag.textContent = 'เชื่อมต่อแล้ว';
-    el.apiStatusTag.style.color = '#16A34A';
+    el.apiStatusDot.classList.add('connected');
     el.apiKeyInput.value = key;
   } else {
-    el.apiStatusTag.textContent = 'ยังไม่เชื่อมต่อ';
-    el.apiStatusTag.style.color = '#737373';
+    el.apiStatusDot.classList.remove('connected');
     el.apiKeyInput.value = '';
   }
 }
@@ -732,3 +727,4 @@ function escapeHtml(text) {
 
 // Initialize App
 renderAll();
+dismissSplashScreen();

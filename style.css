@@ -28,6 +28,81 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Splash Screen */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--accent);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.splash-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-content {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.splash-ring-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.splash-spinner {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--accent-green);
+  animation: spinRing 0.9s linear infinite;
+}
+
+.splash-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.splash-brand {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.splash-sub {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #A1A1AA;
+}
+
+@keyframes spinRing {
+  to { transform: rotate(360deg); }
+}
+
 .app-container {
   max-width: 480px;
   margin: 0 auto;
@@ -204,17 +279,17 @@ body {
   display: block;
 }
 
-/* Profile Card */
-.profile-header {
+/* Large Profile Card */
+.profile-hero {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
-.avatar-upload-box {
+.avatar-upload-box-lg {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   background: var(--accent);
   color: #FFFFFF;
@@ -224,48 +299,43 @@ body {
   cursor: pointer;
   overflow: hidden;
   flex-shrink: 0;
-  border: 1.5px solid var(--border-color);
+  border: 2px solid var(--border-color);
 }
 
-.avatar-upload-box img {
+.avatar-upload-box-lg img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.avatar-initial {
-  font-size: 22px;
+.avatar-initial-lg {
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.avatar-edit-pill {
+.avatar-camera-badge {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(20, 20, 20, 0.72);
+  bottom: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.85);
   color: #FFFFFF;
-  font-size: 10px;
-  font-weight: 500;
-  text-align: center;
-  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #FFFFFF;
 }
 
-.profile-meta {
+.profile-hero-info {
   flex: 1;
   min-width: 0;
 }
 
-.profile-name-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.profile-name-row h2 {
-  font-size: 16px;
+.profile-hero-info h2 {
+  font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -275,43 +345,66 @@ body {
 .profile-sub {
   font-size: 12px;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
-/* Settings Link Card (API Key Trigger) */
-.settings-link-card {
-  width: 100%;
+.profile-btn-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  text-align: left;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+
+/* Discreet API Trigger inside Profile */
+.profile-extra-trigger-wrap {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.secret-api-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
   font-family: inherit;
-  color: var(--text-main);
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.settings-link-card:active {
-  background: #FAFAF9;
-}
-
-.settings-link-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.settings-link-left strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.settings-link-right {
-  display: flex;
+  font-size: 11px;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.secret-api-btn:hover {
+  background: var(--bg-page);
+  color: var(--text-main);
+}
+
+.secret-api-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.secret-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #A1A1AA;
+}
+
+.secret-status-dot.connected {
+  background: var(--accent-green);
 }
 
 /* Calorie Summary */
@@ -522,6 +615,9 @@ input:focus, select:focus, textarea:focus {
   border: none;
   cursor: pointer;
   transition: opacity 0.2s, transform 0.1s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn:active {
