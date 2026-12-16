@@ -17,7 +17,7 @@ const defaultProfile = {
   activity: 1.55,
   goalLossKg: 1.0,
   goalDays: 30,
-  startDate: new Date().toISOString().split('T')[0],
+  startDate: getTodayString(),
   startWeight: 76.2
 };
 
@@ -182,7 +182,9 @@ function calculateMetrics(p) {
 // 5. UI RENDERING
 // ==========================================
 function getTodayString() {
-  return new Date().toISOString().split('T')[0];
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function formatThaiDate(dateStr) {
@@ -438,6 +440,7 @@ async function handleSelectedFoodImage(file) {
     el.aiStatusBox.classList.add('hidden');
     showToast('เลือกรูปภาพพร้อมให้ AI วิเคราะห์แล้ว');
   } catch (err) {
+    Logger.add('error', `เปิดรูปไม่สำเร็จ: ${file.type} ${file.size} bytes`);
     showToast('ไม่สามารถเปิดรูปภาพนี้ได้', 'error');
   }
 }
@@ -448,6 +451,7 @@ async function callGemini(parts) {
     throw new Error('ยังไม่ได้ตั้งค่า Gemini API Key');
   }
 
+  const startedAt = Date.now();
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
@@ -462,6 +466,8 @@ async function callGemini(parts) {
       })
     }
   );
+
+  Logger.add('info', `Gemini HTTP ${response.status} ใช้เวลา ${Date.now() - startedAt} ms`);
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
@@ -507,6 +513,7 @@ async function analyzeFoodFromPhoto() {
     showStatus('วิเคราะห์เสร็จสิ้น สามารถแก้ไขตัวเลขก่อนกดบันทึกได้');
     showToast('วิเคราะห์แคลอรี่จากภาพเรียบร้อย');
   } catch (error) {
+    Logger.add('error', `วิเคราะห์อาหารไม่สำเร็จ: ${error.message}`);
     showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
     showToast(error.message, 'error');
   } finally {
@@ -544,6 +551,7 @@ async function analyzeFoodFromText() {
     showStatus('ประเมินแคลอรี่เบื้องต้นเสร็จแล้ว ตรวจสอบหรือปรับแก้ตัวเลขได้ก่อนบันทึก');
     showToast('ประเมินแคลอรี่เบื้องต้นเรียบร้อย');
   } catch (error) {
+    Logger.add('error', `วิเคราะห์อาหารไม่สำเร็จ: ${error.message}`);
     showStatus(`เกิดข้อผิดพลาด: ${error.message}`);
     showToast(error.message, 'error');
   } finally {
@@ -699,6 +707,7 @@ el.foodForm.addEventListener('submit', (e) => {
   });
 
   localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+  if (window.cloudReady) Cloud.changed();
   el.foodNameInput.value = '';
   el.foodCalInput.value = '';
   el.photoExtraNoteInput.value = '';
@@ -713,6 +722,7 @@ el.foodList.addEventListener('click', (e) => {
     const id = Number(e.target.dataset.id);
     foodLogs = foodLogs.filter(item => item.id !== id);
     localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+    if (window.cloudReady) Cloud.changed();
     renderAll();
     showToast('ลบรายการอาหารแล้ว');
   }
@@ -722,6 +732,7 @@ el.clearTodayBtn.addEventListener('click', () => {
   const today = getTodayString();
   foodLogs = foodLogs.filter(item => item.date !== today);
   localStorage.setItem(STORAGE_KEYS.FOOD_LOGS, JSON.stringify(foodLogs));
+  if (window.cloudReady) Cloud.changed();
   renderAll();
   showToast('ล้างรายการอาหารวันนี้แล้ว');
 });
@@ -742,6 +753,7 @@ el.weightForm.addEventListener('submit', (e) => {
   profile.weight = w;
   localStorage.setItem(STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(weightLogs));
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  if (window.cloudReady) Cloud.changed();
   el.newWeightInput.value = '';
   renderAll();
   showToast(`บันทึกน้ำหนัก ${w.toFixed(1)} กก. เรียบร้อย`);
@@ -777,6 +789,7 @@ el.profileForm.addEventListener('submit', (e) => {
   }
 
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+  if (window.cloudReady) Cloud.changed();
   renderAll();
   el.profileEditModalBackdrop.classList.add('hidden');
   showToast('บันทึกโปรไฟล์และตั้งค่าเรียบร้อย');
