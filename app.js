@@ -2,10 +2,10 @@
 // 1. STATE & DEFAULT PROFILE (Male, 176cm, 76.2kg)
 // ==========================================
 const STORAGE_KEYS = {
-  PROFILE: 'caltrack_profile_v1',
-  FOOD_LOGS: 'caltrack_foods_v1',
-  WEIGHT_LOGS: 'caltrack_weights_v1',
-  API_KEY: 'caltrack_gemini_key_v1'
+  PROFILE: 'naen_khap_profile_v1',
+  FOOD_LOGS: 'naen_khap_foods_v1',
+  WEIGHT_LOGS: 'naen_khap_weights_v1',
+  API_KEY: 'naen_khap_gemini_key_v1'
 };
 
 const defaultProfile = {
