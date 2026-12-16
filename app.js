@@ -30,8 +30,8 @@ let weightLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEIGHT_LOGS)) || [
   { date: defaultProfile.startDate, weight: defaultProfile.weight }
 ];
 let currentBase64Image = null;
+let draftAvatar = profile.avatar || '';
 let weightChartInstance = null;
-let isProfileUnlocked = false;
 
 // ==========================================
 // 2. DOM ELEMENTS
@@ -88,16 +88,17 @@ const el = {
   statBmiCategory: document.getElementById('statBmiCategory'),
   weightHistoryList: document.getElementById('weightHistoryList'),
 
-  // Profile & Settings
-  profileAvatarLabel: document.getElementById('profileAvatarLabel'),
+  // Profile & Gear Edit Modal
+  openProfileGearBtn: document.getElementById('openProfileGearBtn'),
+  apiStatusDot: document.getElementById('apiStatusDot'),
+  profileEditModalBackdrop: document.getElementById('profileEditModalBackdrop'),
+  closeProfileEditModalBtn: document.getElementById('closeProfileEditModalBtn'),
   avatarInput: document.getElementById('avatarInput'),
   profileAvatarImg: document.getElementById('profileAvatarImg'),
   profileAvatarInitial: document.getElementById('profileAvatarInitial'),
-  toggleProfileLockBtn: document.getElementById('toggleProfileLockBtn'),
-  changeAvatarBtn: document.getElementById('changeAvatarBtn'),
+  modalAvatarImg: document.getElementById('modalAvatarImg'),
+  modalAvatarInitial: document.getElementById('modalAvatarInitial'),
   removeAvatarBtn: document.getElementById('removeAvatarBtn'),
-  profileLockBadge: document.getElementById('profileLockBadge'),
-  profileFieldset: document.getElementById('profileFieldset'),
   displayProfileName: document.getElementById('displayProfileName'),
   displayProfileSub: document.getElementById('displayProfileSub'),
   profileForm: document.getElementById('profileForm'),
@@ -109,14 +110,8 @@ const el = {
   goalLossInput: document.getElementById('goalLossInput'),
   goalDaysInput: document.getElementById('goalDaysInput'),
   planAnalysisBox: document.getElementById('planAnalysisBox'),
-
-  // Hidden API Modal
-  openApiModalBtn: document.getElementById('openApiModalBtn'),
-  apiStatusDot: document.getElementById('apiStatusDot'),
-  apiModalBackdrop: document.getElementById('apiModalBackdrop'),
-  closeApiModalBtn: document.getElementById('closeApiModalBtn'),
   apiKeyInput: document.getElementById('apiKeyInput'),
-  saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
+  apiKeyStatusText: document.getElementById('apiKeyStatusText'),
   removeApiKeyBtn: document.getElementById('removeApiKeyBtn')
 };
 
@@ -184,7 +179,7 @@ function calculateMetrics(p) {
 }
 
 // ==========================================
-// 5. UI RENDERING & PROFILE LOCK GUARD
+// 5. UI RENDERING
 // ==========================================
 function getTodayString() {
   return new Date().toISOString().split('T')[0];
@@ -196,10 +191,6 @@ function formatThaiDate(dateStr) {
 }
 
 function switchTab(targetId) {
-  if (targetId !== 'tab-settings' && isProfileUnlocked) {
-    setProfileLockState(false, false);
-  }
-
   document.querySelectorAll('.nav-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.target === targetId);
   });
@@ -208,25 +199,17 @@ function switchTab(targetId) {
   });
 }
 
-function setProfileLockState(unlocked, notify = true) {
-  isProfileUnlocked = Boolean(unlocked);
-  el.profileFieldset.disabled = !isProfileUnlocked;
-  el.avatarInput.disabled = !isProfileUnlocked;
-  el.profileAvatarLabel.classList.toggle('locked', !isProfileUnlocked);
-  el.changeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked);
-  el.removeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked || !profile.avatar);
-
-  if (isProfileUnlocked) {
-    el.profileLockBadge.textContent = 'ปลดล็อกแล้ว';
-    el.toggleProfileLockBtn.textContent = 'ล็อกกลับ';
-    el.toggleProfileLockBtn.className = 'btn btn-ghost btn-sm';
-    if (notify) showToast('ปลดล็อกโหมดแก้ไขโปรไฟล์แล้ว');
+function renderModalAvatarPreview(avatarSrc, fallbackInitial) {
+  el.modalAvatarInitial.textContent = fallbackInitial;
+  if (avatarSrc) {
+    el.modalAvatarImg.src = avatarSrc;
+    el.modalAvatarImg.classList.remove('hidden');
+    el.modalAvatarInitial.classList.add('hidden');
+    el.removeAvatarBtn.classList.remove('hidden');
   } else {
-    el.profileLockBadge.textContent = 'ล็อกอยู่';
-    el.toggleProfileLockBtn.textContent = 'ปลดล็อกเพื่อแก้ไข';
-    el.toggleProfileLockBtn.className = 'btn btn-dark btn-sm';
-    el.avatarInput.value = '';
-    if (notify) showToast('ล็อกข้อมูลโปรไฟล์เรียบร้อย');
+    el.modalAvatarImg.classList.add('hidden');
+    el.modalAvatarInitial.classList.remove('hidden');
+    el.removeAvatarBtn.classList.add('hidden');
   }
 }
 
@@ -247,15 +230,15 @@ function renderProfileIdentity() {
     el.profileAvatarImg.src = profile.avatar;
     el.profileAvatarImg.classList.remove('hidden');
     el.profileAvatarInitial.classList.add('hidden');
-    el.removeAvatarBtn.classList.toggle('hidden', !isProfileUnlocked);
   } else {
     el.headerAvatarImg.classList.add('hidden');
     el.headerAvatarInitial.classList.remove('hidden');
 
     el.profileAvatarImg.classList.add('hidden');
     el.profileAvatarInitial.classList.remove('hidden');
-    el.removeAvatarBtn.classList.add('hidden');
   }
+
+  renderModalAvatarPreview(draftAvatar, initial);
 }
 
 function renderAll() {
@@ -583,41 +566,46 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 el.headerAvatarBtn.addEventListener('click', () => switchTab('tab-settings'));
 
-el.toggleProfileLockBtn.addEventListener('click', () => {
-  if (isProfileUnlocked) {
-    renderAll();
-    setProfileLockState(false, true);
-  } else {
-    setProfileLockState(true, true);
-  }
-});
+function openProfileEditModal() {
+  draftAvatar = profile.avatar || '';
+  el.avatarInput.value = '';
+  renderSettingsForm(calculateMetrics(profile));
+  updateApiStatus();
+  renderProfileIdentity();
+  el.profileEditModalBackdrop.classList.remove('hidden');
+}
 
-el.profileAvatarLabel.addEventListener('click', (e) => {
-  if (!isProfileUnlocked) {
-    e.preventDefault();
-    showToast('กด "ปลดล็อกเพื่อแก้ไข" ก่อนเปลี่ยนรูปโปรไฟล์', 'error');
+function closeProfileEditModal() {
+  draftAvatar = profile.avatar || '';
+  el.avatarInput.value = '';
+  renderProfileIdentity();
+  el.profileEditModalBackdrop.classList.add('hidden');
+}
+
+el.openProfileGearBtn.addEventListener('click', openProfileEditModal);
+el.closeProfileEditModalBtn.addEventListener('click', closeProfileEditModal);
+
+el.profileEditModalBackdrop.addEventListener('click', (e) => {
+  if (e.target === el.profileEditModalBackdrop) {
+    closeProfileEditModal();
   }
 });
 
 el.avatarInput.addEventListener('change', async (e) => {
-  if (!isProfileUnlocked) return;
   const file = e.target.files?.[0];
   if (!file) return;
 
   const dataUrl = await resizeImageToDataUrl(file, 360, 0.85);
-  profile.avatar = dataUrl;
-  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
-  renderProfileIdentity();
-  showToast('อัปเดตรูปโปรไฟล์เรียบร้อย');
+  draftAvatar = dataUrl;
+  const initial = (el.displayNameInput.value.trim() || profile.name || 'M').charAt(0).toUpperCase();
+  renderModalAvatarPreview(draftAvatar, initial);
 });
 
 el.removeAvatarBtn.addEventListener('click', () => {
-  if (!isProfileUnlocked) return;
-  profile.avatar = '';
+  draftAvatar = '';
   el.avatarInput.value = '';
-  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
-  renderProfileIdentity();
-  showToast('ลบรูปโปรไฟล์แล้ว');
+  const initial = (el.displayNameInput.value.trim() || profile.name || 'M').charAt(0).toUpperCase();
+  renderModalAvatarPreview(draftAvatar, initial);
 });
 
 el.modeBtns.forEach(btn => {
@@ -761,21 +749,24 @@ el.weightForm.addEventListener('submit', (e) => {
 
 el.profileForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (!isProfileUnlocked) {
-    showToast('กรุณาปลดล็อกโปรไฟล์ก่อนบันทึก', 'error');
-    return;
-  }
-
   const newWeight = Number(el.weightInput.value);
   const weightChanged = newWeight !== profile.weight;
 
   profile.name = el.displayNameInput.value.trim() || 'MEMBER';
+  profile.avatar = draftAvatar;
   profile.height = Number(el.heightInput.value);
   profile.weight = newWeight;
   profile.age = Number(el.ageInput.value);
   profile.activity = Number(el.activitySelect.value);
   profile.goalLossKg = Number(el.goalLossInput.value);
   profile.goalDays = Number(el.goalDaysInput.value);
+
+  const apiKeyVal = el.apiKeyInput.value.trim();
+  if (apiKeyVal) {
+    localStorage.setItem(STORAGE_KEYS.API_KEY, apiKeyVal);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.API_KEY);
+  }
 
   if (weightChanged) {
     const today = getTodayString();
@@ -787,8 +778,8 @@ el.profileForm.addEventListener('submit', (e) => {
 
   localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   renderAll();
-  setProfileLockState(false, false);
-  showToast('บันทึกและล็อกข้อมูลโปรไฟล์เรียบร้อย');
+  el.profileEditModalBackdrop.classList.add('hidden');
+  showToast('บันทึกโปรไฟล์และตั้งค่าเรียบร้อย');
 });
 
 function updateApiStatus() {
@@ -796,37 +787,13 @@ function updateApiStatus() {
   if (key) {
     el.apiStatusDot.classList.add('connected');
     el.apiKeyInput.value = key;
+    el.apiKeyStatusText.textContent = 'เชื่อมต่อ API Key แล้ว';
   } else {
     el.apiStatusDot.classList.remove('connected');
     el.apiKeyInput.value = '';
+    el.apiKeyStatusText.textContent = 'ยังไม่ได้ตั้งค่า API Key';
   }
 }
-
-el.openApiModalBtn.addEventListener('click', () => {
-  el.apiModalBackdrop.classList.remove('hidden');
-});
-
-el.closeApiModalBtn.addEventListener('click', () => {
-  el.apiModalBackdrop.classList.add('hidden');
-});
-
-el.apiModalBackdrop.addEventListener('click', (e) => {
-  if (e.target === el.apiModalBackdrop) {
-    el.apiModalBackdrop.classList.add('hidden');
-  }
-});
-
-el.saveApiKeyBtn.addEventListener('click', () => {
-  const key = el.apiKeyInput.value.trim();
-  if (!key) {
-    showToast('กรุณาวางรหัส API Key ก่อนบันทึก', 'error');
-    return;
-  }
-  localStorage.setItem(STORAGE_KEYS.API_KEY, key);
-  updateApiStatus();
-  el.apiModalBackdrop.classList.add('hidden');
-  showToast('เชื่อมต่อ Gemini API Key เรียบร้อย');
-});
 
 el.removeApiKeyBtn.addEventListener('click', () => {
   localStorage.removeItem(STORAGE_KEYS.API_KEY);
@@ -849,6 +816,5 @@ window.addEventListener('scroll', syncHeaderScrollState, { passive: true });
 
 // Initialize App
 renderAll();
-setProfileLockState(false, false);
 syncHeaderScrollState();
 dismissSplashScreen();

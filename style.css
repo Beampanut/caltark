@@ -284,6 +284,7 @@ body {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 18px;
+  position: relative;
 }
 
 .section-head {
@@ -314,62 +315,82 @@ body {
   display: block;
 }
 
-/* Large Profile Card */
+/* Clean Profile Card with Top-Right Gear Button */
+.profile-card {
+  padding-top: 20px;
+}
+
+.profile-gear-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.profile-gear-btn:hover {
+  background: #ECECE8;
+}
+
+.profile-gear-btn:active {
+  transform: scale(0.95);
+}
+
+.gear-status-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #A1A1AA;
+  border: 1.5px solid var(--bg-card);
+}
+
+.gear-status-dot.connected {
+  background: var(--accent-green);
+}
+
 .profile-hero {
   display: flex;
   align-items: center;
   gap: 16px;
+  padding-right: 34px;
 }
 
-.avatar-upload-box-lg {
-  position: relative;
-  width: 92px;
-  height: 92px;
+.avatar-box-lg {
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   background: var(--accent);
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
   overflow: hidden;
   flex-shrink: 0;
   border: 2px solid var(--border-color);
 }
 
-.avatar-upload-box-lg.locked {
-  cursor: default;
-}
-
-.avatar-upload-box-lg.locked .avatar-camera-badge {
-  opacity: 0.55;
-}
-
-.avatar-upload-box-lg img {
+.avatar-box-lg img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .avatar-initial-lg {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-.avatar-camera-badge {
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: rgba(20, 20, 20, 0.85);
-  color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid #FFFFFF;
 }
 
 .profile-hero-info {
@@ -386,68 +407,70 @@ body {
 }
 
 .profile-sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
-.profile-btn-row {
+/* Modal Avatar Row */
+.modal-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.modal-avatar-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.modal-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-initial-md {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.modal-avatar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  flex-wrap: wrap;
 }
 
 .btn-sm {
-  padding: 6px 12px;
+  padding: 7px 12px;
   font-size: 12px;
   border-radius: 9px;
 }
 
-/* Discreet API Trigger inside Profile */
-.profile-extra-trigger-wrap {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+.api-key-subrow {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: -4px;
 }
 
-.secret-api-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  font-family: inherit;
+.api-key-hint {
   font-size: 11px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.secret-api-btn:hover {
-  background: var(--bg-page);
-  color: var(--text-main);
-}
-
-.secret-api-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.secret-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #A1A1AA;
-}
-
-.secret-status-dot.connected {
-  background: var(--accent-green);
+  color: var(--text-muted);
 }
 
 /* Calorie Summary */
@@ -617,11 +640,6 @@ body {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
-}
-
-.modal-actions {
-  margin-top: 12px;
-  margin-bottom: 0;
 }
 
 .status-box {
@@ -806,23 +824,11 @@ input:focus, select:focus, textarea:focus {
   width: 100%;
 }
 
-/* Settings & Profile Lock Guard */
+/* Settings Form */
 .settings-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.profile-fieldset {
-  border: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: opacity 0.2s ease;
-}
-
-.profile-fieldset:disabled {
-  opacity: 0.72;
 }
 
 .form-group label {
@@ -856,17 +862,10 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--radius-md);
   padding: 12px;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
-.helper-text {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-  line-height: 1.5;
-}
-
-/* Modal Bottom Sheet (API Key) */
+/* Modal Bottom Sheet */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -888,6 +887,11 @@ input:focus, select:focus, textarea:focus {
   padding: 10px 20px calc(22px + var(--safe-bottom));
   border-top: 1px solid var(--border-color);
   animation: slideUpSheet 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-sheet-scrollable {
+  max-height: 88dvh;
+  overflow-y: auto;
 }
 
 .modal-handle {
