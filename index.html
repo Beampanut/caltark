@@ -16,6 +16,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+
+    <title>Naen Khap</title>
+  <meta name="description" content="คำนวณแคลอรี่ วิเคราะห์อาหารด้วย AI และติดตามแนวโน้มน้ำหนัก" />
+
+  <!-- Open Graph / Social Share Preview (iPhone Share Sheet & Chat Apps) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Naen Khap" />
+  <meta property="og:title" content="Naen Khap" />
+  <meta property="og:description" content="คำนวณแคลอรี่ วิเคราะห์อาหารด้วย AI และติดตามแนวโน้มน้ำหนัก" />
+  <meta property="og:image" content="github-logo.svg" />
+  <meta property="og:image:alt" content="Naen Khap Logo" />
+
+  <!-- Twitter / Link Card Fallback -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Naen Khap" />
+  <meta name="twitter:description" content="คำนวณแคลอรี่ วิเคราะห์อาหารด้วย AI และติดตามแนวโน้มน้ำหนัก" />
+  <meta name="twitter:image" content="github-logo.svg" />
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="github-logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="github-logo.svg" />
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -38,13 +60,10 @@
 
   <div class="app-container">
     <!-- Header -->
-    <header class="app-header">
-      <div class="brand-header-left">
-        <img src="github-logo.svg" alt="Naen Khap" class="header-logo-img" />
-        <div>
-          <h1 class="app-title">Naen Khap</h1>
-          <p class="app-date" id="currentDateText">วันนี้</p>
-        </div>
+    <header class="app-header" id="appHeader">
+      <div>
+        <h1 class="app-title">Naen Khap</h1>
+        <p class="app-date" id="currentDateText">วันนี้</p>
       </div>
       <div class="header-right">
         <div class="bmi-badge" id="headerBmiBadge">BMI 24.6</div>
@@ -54,6 +73,7 @@
         </button>
       </div>
     </header>
+
 
     <!-- Main Content -->
     <main class="main-content">

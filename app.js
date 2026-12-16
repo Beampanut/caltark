@@ -728,3 +728,11 @@ function escapeHtml(text) {
 // Initialize App
 renderAll();
 dismissSplashScreen();
+
+
+function syncHeaderScrollState() {
+  if (!el.appHeader) return;
+  el.appHeader.classList.toggle('scrolled', window.scrollY > 18);
+}
+
+window.addEventListener('scroll', syncHeaderScrollState, { passive: true });

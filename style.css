@@ -175,36 +175,37 @@ body {
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--border-color);
+  transition: padding 0.22s ease, background-color 0.22s ease;
 }
 
-.app-title {
+.app-header .app-title {
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.08em;
+  transition: font-size 0.22s ease;
 }
 
-.app-date {
+.app-header .app-date {
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
+  max-height: 22px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.22s ease, opacity 0.2s ease, margin-top 0.22s ease;
 }
 
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bmi-badge {
+.app-header .bmi-badge {
   font-size: 12px;
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
+  transition: padding 0.22s ease, font-size 0.22s ease;
 }
 
-.header-avatar-btn {
+.app-header .header-avatar-btn {
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -219,6 +220,40 @@ body {
   justify-content: center;
   overflow: hidden;
   cursor: pointer;
+  transition: width 0.22s ease, height 0.22s ease, font-size 0.22s ease;
+}
+
+/* Compact State When Scrolled */
+.app-header.scrolled {
+  padding: calc(var(--safe-top) + 6px) 18px 8px;
+  background: rgba(246, 246, 244, 0.96);
+}
+
+.app-header.scrolled .app-title {
+  font-size: 14px;
+}
+
+.app-header.scrolled .app-date {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+}
+
+.app-header.scrolled .bmi-badge {
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.app-header.scrolled .header-avatar-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .header-avatar-btn img {
@@ -226,6 +261,7 @@ body {
   height: 100%;
   object-fit: cover;
 }
+
 
 /* Main Content */
 .main-content {
